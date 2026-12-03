@@ -1,0 +1,3 @@
+[submodule "upstream/PathsOfGlory"]
+	path = upstream/PathsOfGlory
+	url = https://github.com/Cattlesquat/PathsOfGlory.git
