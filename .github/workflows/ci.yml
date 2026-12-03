@@ -1,0 +1,72 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['ru-v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin fontconfig fonts-noto-core
+          python -m pip install -r requirements.txt
+
+      - name: Check, build and export visual previews
+        run: make check PYTHON=python
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Paths_of_Glory_10.8_ru
+          path: |
+            dist/Paths_of_Glory_10.8_ru.vmod
+            dist/Paths_of_Glory_10.8_ru.vmod.sha256
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: card-previews
+          path: dist/previews/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ru-v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Paths_of_Glory_10.8_ru
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "Пути славы 10.8 — $GITHUB_REF_NAME" \
+            --notes "Русские тексты 134 лицевых сторон карт и правила GaGa Games. Откройте .vmod в VASSAL. Ограничения описаны в README." \
+            dist/Paths_of_Glory_10.8_ru.vmod \
+            dist/Paths_of_Glory_10.8_ru.vmod.sha256
