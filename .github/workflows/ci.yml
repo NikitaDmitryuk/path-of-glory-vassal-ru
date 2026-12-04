@@ -1,0 +1,85 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      filename: ${{ steps.version.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Set four-part module version
+        id: version
+        env:
+          BUILD_REVISION: ${{ github.run_number }}
+        run: |
+          version="$(python module_version.py --revision "$BUILD_REVISION")"
+          echo "MODULE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "filename=$(MODULE_VERSION="$version" python module_version.py --filename)" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin fontconfig fonts-noto-core
+          python -m pip install -r requirements.txt
+
+      - name: Check, build and export visual previews
+        run: make check PYTHON=python
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Paths_of_Glory_${{ steps.version.outputs.version }}_ru
+          path: dist/${{ steps.version.outputs.filename }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: card-previews
+          path: dist/previews/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Paths_of_Glory_${{ needs.build.outputs.version }}_ru
+          path: dist
+
+      - name: Publish immutable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: python tools/publish_release.py --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"

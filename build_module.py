@@ -1,0 +1,254 @@
+"""Build the standalone Paths of Glory module with Russian card faces."""
+import argparse
+from base64 import b64encode
+from io import BytesIO
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+from PIL import Image, ImageDraw, ImageFont
+from localization.ru.aids.render_aids import render_aids
+from render_panels import render_panels
+from render_headers import translate_card_header
+
+from module_version import effective_version, module_path
+
+from localize_module import configure_localization, native_bundle_payloads, russian_help_payloads
+
+ROOT = Path(__file__).resolve().parent
+CARD = re.compile(r"card_((?:ap|cp)\d\d[^.]*)\.(svg|png)")
+# These original faces put the event title above the usual y=222 baseline.
+TEXT_TOP = {
+    "ap09": 212, "ap17": 215, "ap30": 192, "ap45": 186,
+    "ap46": 206, "ap48": 208, "ap48-RoyalTankCorps-Bitterwoods": 207,
+    "ap51": 210, "ap54": 203, "cp02": 213, "cp10": 211,
+    "cp24": 204, "cp26": 195, "cp29": 207, "cp31": 181,
+    "cp45": 188, "cp47": 174, "cp52": 165, "cp55": 179, "cp60": 204,
+}
+TEXT_BOTTOM = {
+    "ap27": 445, "ap27-GreatRetreat-Bitterwoods": 461,
+    "ap48": 447, "ap48-RoyalTankCorps-Bitterwoods": 446,
+    "ap57": 441, "ap62-Sixtus-Bitterwoods": 462,
+    "cp05": 446, "cp44": 448,
+}
+
+
+def load_translations(path):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Повторный ключ перевода: {key}")
+            if not isinstance(value, list) or len(value) != 2 or not all(
+                isinstance(text, str) and text.strip() for text in value
+            ):
+                raise ValueError(f"Нужны непустые заголовок и текст: {key}")
+            result[key] = value
+        return result
+
+    translations = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    if not isinstance(translations, dict):
+        raise ValueError("Переводы должны быть JSON-объектом")
+    return translations
+
+
+def wrap(draw, text, font, width):
+    lines = []
+    line = ""
+    for word in text.split():
+        if draw.textlength(word, font=font) > width:
+            raise ValueError(f"Слово не помещается в строку: {word}")
+        candidate = f"{line} {word}".strip()
+        if line and draw.textlength(candidate, font=font) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
+    return lines
+
+
+def text_bottom(image, face):
+    """Pinned 10.8 layouts: keep the entire strip, including its pale bevel."""
+    key = CARD.fullmatch(face.name)[1]
+    return TEXT_BOTTOM.get(key, image.height - 82)
+
+
+def render(face, title, body, regular, bold):
+    if face.suffix == ".svg":
+        source = BytesIO(subprocess.check_output(["rsvg-convert", str(face)]))
+    else:
+        source = face
+    with Image.open(source) as source_image:
+        image = source_image.convert("RGBA")
+    width, height = image.size
+    draw = ImageDraw.Draw(image)
+    background = image.getpixel((20, height // 2))
+    ink = "#211e1a"
+    # Clear the whole original text, including low lines on optional PNG faces.
+    bottom = text_bottom(image, face)
+    clear_top = TEXT_TOP.get(CARD.fullmatch(face.name)[1], 222)
+    for size in range(17, 11, -1):
+        heading_font = ImageFont.truetype(bold, size + 3)
+        body_font = ImageFont.truetype(regular, size)
+        headings = wrap(draw, title, heading_font, width - 58)
+        lines = wrap(draw, body, body_font, width - 58)
+        needed = (size + 8) * len(headings) + 10 + (size + 4) * len(lines)
+        top = min(clear_top, bottom - needed - 14)
+        if top >= 165:
+            break
+    else:
+        raise ValueError(f"Мелкий текст или переполнение на карте {face.name}")
+
+    draw.rectangle((13, top, width - 14, bottom - 1), fill=background)
+    y = top + 8
+    for line in headings:
+        draw.text((width / 2, y), line, font=heading_font, fill=ink, anchor="mt")
+        y += size + 8
+    y += 10
+    for line in lines:
+        draw.text((width / 2, y), line, font=body_font, fill=ink, anchor="mt")
+        y += size + 4
+
+    translate_card_header(image, face, regular, bold)
+
+    buffer = BytesIO()
+    image.save(buffer, "PNG", optimize=True)
+    return buffer.getvalue(), width, height
+
+
+def card_bytes(asset, suffix):
+    pixels, width, height = asset
+    if suffix == ".png":
+        return pixels
+    encoded = b64encode(pixels).decode("ascii")
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'xmlns:xlink="http://www.w3.org/1999/xlink" width="{width}" height="{height}">'
+        f'<image width="{width}" height="{height}" '
+        f'xlink:href="data:image/png;base64,{encoded}"/></svg>'
+    ).encode()
+
+
+def add_russian_rules(build_file):
+    original = b'<VASSAL.build.module.documentation.BrowserPDFFile pdfFile="PoG-Deluxe Rules 2022 Final.pdf" title="Rulebook - Final Rules, Deluxe 2022 Edition"/>'
+    if build_file.count(original) != 1:
+        raise ValueError("Не найдена запись английских правил в buildFile.xml")
+    russian = (
+        '<VASSAL.build.module.documentation.BrowserPDFFile '
+        'pdfFile="rules-ru.pdf" title="Правила игры на русском"/>'
+    ).encode("utf-8")
+    return build_file.replace(original, original + b"\n        " + russian, 1)
+
+
+def localized_graphics(upstream, regular, bold):
+    result = {}
+    for renderer in (render_aids, render_panels):
+        additions = renderer(upstream, regular, bold)
+        if result.keys() & additions.keys():
+            raise ValueError("Повторяющийся ресурс локализации")
+        result.update(additions)
+    return result
+
+
+def build(upstream, output, regular, bold, version=None):
+    version = effective_version(version, upstream)
+    if output.suffix.lower() != ".vmod":
+        raise ValueError("Выходной файл должен иметь расширение .vmod")
+    if not shutil.which("rsvg-convert"):
+        raise ValueError("Не найден rsvg-convert; установите librsvg (см. README.md)")
+    translations = load_translations(ROOT / "localization/ru/cards.json")
+    faces = {}
+    for path in sorted((upstream / "images").iterdir()):
+        match = CARD.fullmatch(path.name)
+        if match:
+            if match[1] in faces:
+                raise ValueError(f"Два исходных изображения карты: {match[1]}")
+            faces[match[1]] = path
+    if len(faces) != 134 or faces.keys() != translations.keys():
+        missing = sorted(faces.keys() - translations.keys())
+        extra = sorted(translations.keys() - faces.keys())
+        raise ValueError(f"Несовпадение списка из 134 карт. Пропущены: {missing}. Лишние: {extra}.")
+
+    rendered = {
+        key: render(face, *translations[key], regular, bold)
+        for key, face in faces.items()
+    }
+    build_file = (upstream / "buildFile.xml").read_bytes()
+    build_file, count = re.subn(rb'(<VASSAL\.build\.GameModule\b[^>]*\bversion=")[^"]+(?=")',
+                                lambda match: match[1] + version.encode(), build_file, count=1)
+    if count != 1:
+        raise ValueError("Missing module version in buildFile.xml")
+    moduledata = (upstream / "moduledata").read_bytes()
+    moduledata, count = re.subn(rb"<version>[^<]+</version>", f"<version>{version}</version>".encode(), moduledata)
+    if count != 1:
+        raise ValueError("Expected one module version in moduledata")
+    replacement = {"buildFile.xml": configure_localization(add_russian_rules(build_file)),
+                   "moduledata": moduledata}
+    replacement.update(native_bundle_payloads(upstream))
+    replacement.update(russian_help_payloads())
+    replacement.update(localized_graphics(upstream, regular, bold))
+    ElementTree.fromstring(replacement["buildFile.xml"])
+    for folder in ("images", "images_es"):
+        for path in (upstream / folder).iterdir():
+            match = CARD.fullmatch(path.name)
+            if match:
+                name = path.relative_to(upstream).as_posix()
+                replacement[name] = card_bytes(rendered[match[1]], path.suffix)
+
+    files = [
+        upstream / name
+        for name in ("buildFile.xml", "moduledata", "Module_es.properties")
+    ]
+    for pattern in ("*.html", "*.vsav", "*.pdf"):
+        files.extend(sorted(upstream.glob(pattern)))
+    for directory in ("images", "images_es", "help", "help_es", "PathsOfGlory"):
+        files.extend(sorted(p for p in (upstream / directory).rglob("*") if p.is_file()))
+    payload = {file.relative_to(upstream).as_posix(): file for file in files}
+    payload["rules-ru.pdf"] = ROOT / "docs/rules.pdf"
+    for name in replacement:
+        payload.setdefault(name, None)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as temp:
+        archive = Path(temp) / output.name
+        with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=3) as module:
+            for name, file in sorted(payload.items()):
+                info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                data = replacement[name] if name in replacement else file.read_bytes()
+                module.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=3)
+        with ZipFile(archive) as module:
+            invalid = module.testzip()
+            if invalid:
+                raise ValueError(f"Ошибка проверки архива: {invalid}")
+        archive.replace(output)
+    print(f"{output}: {len(faces)} русских лицевых сторон")
+
+
+def system_font(family):
+    return subprocess.check_output(["fc-match", "-f", "%{file}", family], text=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--upstream", type=Path, default=ROOT / "upstream/PathsOfGlory")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--version", help="Four-part RU version (default: MODULE_VERSION or upstream base + .0)")
+    parser.add_argument("--regular")
+    parser.add_argument("--bold")
+    args = parser.parse_args()
+    if not (args.upstream / "buildFile.xml").is_file():
+        parser.error("Исходники модуля не найдены. См. раздел «Сборка» в README.md.")
+    build(
+        args.upstream, args.output or module_path(args.version, args.upstream),
+        args.regular or system_font("Noto Sans:style=Regular"),
+        args.bold or system_font("Noto Sans:style=Bold"),
+        version=args.version,
+    )
