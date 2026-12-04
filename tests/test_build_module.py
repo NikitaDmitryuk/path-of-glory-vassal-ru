@@ -34,6 +34,19 @@ def source_card_image(path):
 
 
 class TranslationValidationTests(unittest.TestCase):
+    def test_combat_marker_coloring_stops_before_war_status(self):
+        image = Image.new("RGB", (380, 60), "white")
+        font = ImageFont.truetype(builder.system_font("Noto Sans:style=Bold"), 20)
+        title = "МЕСТО КАЗНИ* БК (1)"
+        builder.draw_card_heading(ImageDraw.Draw(image), title, font, 190, 8, "#211e1a")
+        red_columns = {i % image.width for i, (red, green, _) in enumerate(image.getdata())
+                       if red > green + 35}
+        left = 190 - font.getlength(title) / 2
+        marker_left = left + font.getlength("МЕСТО КАЗНИ* ")
+        marker_right = left + font.getlength("МЕСТО КАЗНИ* БК")
+        self.assertTrue(red_columns)
+        self.assertTrue(all(marker_left - 1 <= x < marker_right + 1 for x in red_columns))
+
     def test_normalizes_nonstandard_svg_image_mime_types(self):
         upstream = builder.ROOT / "upstream/PathsOfGlory/images"
         for key in ("cp05", "cp08"):

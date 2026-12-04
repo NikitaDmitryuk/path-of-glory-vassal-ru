@@ -23,6 +23,8 @@ from inventory_localization import localize_card_count_display
 
 ROOT = Path(__file__).resolve().parent
 CARD = re.compile(r"card_((?:ap|cp)\d\d[^.]*)\.(svg|png)")
+COMBAT_MARK = re.compile(r"(?<!\w)БК(?!\w)")
+COMBAT_MARK_INK = "#a51e26"
 # These original faces put the event title above the usual y=222 baseline.
 TEXT_TOP = {
     "ap09": 212, "ap17": 215, "ap30": 192, "ap45": 186,
@@ -103,6 +105,25 @@ def validate_artwork(image, face):
         raise ValueError(f"Не удалось прочитать иллюстрацию карты {face.name}")
 
 
+def draw_card_heading(draw, line, font, center, top, ink):
+    marker = COMBAT_MARK.search(line)
+    if marker is None:
+        draw.text((center, top), line, font=font, fill=ink, anchor="mt")
+        return
+
+    left = center - font.getlength(line) / 2
+    # Keep one baseline for the title, marker and any following war status.
+    y = top - font.getbbox(line)[1]
+    start, end = marker.span()
+    for offset, text, color in (
+        (0, line[:start], ink),
+        (start, marker.group(), COMBAT_MARK_INK),
+        (end, line[end:], ink),
+    ):
+        draw.text((left + font.getlength(line[:offset]), y), text,
+                  font=font, fill=color, anchor="la")
+
+
 def render(face, title, body, regular, bold):
     if face.suffix == ".svg":
         source = BytesIO(subprocess.check_output(
@@ -135,7 +156,7 @@ def render(face, title, body, regular, bold):
     draw.rectangle((13, top, width - 14, bottom - 1), fill=background)
     y = top + 8
     for line in headings:
-        draw.text((width / 2, y), line, font=heading_font, fill=ink, anchor="mt")
+        draw_card_heading(draw, line, heading_font, width / 2, y, ink)
         y += size + 8
     y += 10
     for line in lines:

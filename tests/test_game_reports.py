@@ -44,7 +44,7 @@ def _upstream_report_formats():
     found = set()
     root = ElementTree.parse(ROOT / "upstream/PathsOfGlory/buildFile.xml").getroot()
     for node in root.iter():
-        for trait in (node.text or "").split("\t"):
+        for trait in (node.text or "").removeprefix("+/null/").split("\t"):
             if not trait.startswith("report;"):
                 continue
             fields = _sequence_fields(trait)
@@ -84,6 +84,22 @@ class GameReportTranslationsTest(unittest.TestCase):
             ROOT / "localization/ru/game_reports.properties"
         )
         cls.formats = _upstream_report_formats()
+
+    def test_hand_reveal_templates_match_both_upstream_prototypes(self):
+        self.assertEqual(len(localize_module.HAND_REVEAL_REPORTS), 2)
+        self.assertTrue(set(localize_module.HAND_REVEAL_REPORTS) <= self.formats)
+
+    def test_hand_reveal_covers_serialized_reinforcement_lists(self):
+        root = ElementTree.parse(ROOT / "upstream/PathsOfGlory/buildFile.xml")
+        translations = localize_module.read_properties(localize_module.BUNDLE)
+        lists = {
+            entry.replace(r"\,", ",")
+            for slot in root.iter("VASSAL.build.widget.CardSlot")
+            if re.search(r"mark;Extra(?:[\\\t]|$)", slot.text or "")
+            for entry in re.findall(r"\t(\([^\t]*?\))\\+\t", slot.text)
+        }
+        self.assertIn("(9th Army)", lists)
+        self.assertEqual({entry for entry in lists if f"Piece.{entry}" not in translations}, set())
 
     def test_component_report_formats_match_upstream_contract(self):
         component = {
