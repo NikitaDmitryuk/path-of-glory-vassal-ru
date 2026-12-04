@@ -6,6 +6,7 @@ Use Russian aliases for every supported engine language plus Russian instead.
 The application's locale and the English gameplay identifiers remain untouched.
 """
 from collections import Counter
+import json
 from pathlib import Path
 import re
 from xml.etree import ElementTree
@@ -17,6 +18,15 @@ NATIVE_LANGUAGES = ("da", "de", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", 
 HELP_NAMES = ("HowToPlay.html", "notes.html", "updatingmodule.html")
 TOKEN = re.compile(r"\$[^$]*\$|\{\d+(?:,[^{}]*)?\}")
 TAG = re.compile(r"<[^>]*>")
+CARD_REPORT_DETAIL = "<i><b>$BasicName$:</b> $CardText$</i>"
+DECK_LABELS = {
+    "Discard Pile": "Сброс",
+    "Limited War Deck": "Ограниченная война",
+    "Total War Deck": "Тотальная война",
+    "Removed Cards": "Удалённые карты",
+    "AP Combat Cards": "БК союзников",
+    "CP Combat Cards": "БК ЦД",
+}
 
 
 def _unescape(value):
@@ -84,6 +94,7 @@ def source_catalog(upstream, extra_keys=()):
             visit(child, parents + [node])
     visit(root, [])
     keys = set(donor) | set(extra_keys)
+    keys.update(card_description_keys(root))
     keys.update(key.replace("Clear Move History (ALT CTRL M)", "Clear Move History (CTRL SHIFT M)")
                 for key in donor if "Clear Move History" in key)
     keys.update(key.replace("..GlobalKeyCommand.", "..MassKeyCommand.")
@@ -182,9 +193,64 @@ def native_bundle_payloads(upstream, bundle=BUNDLE):
         translations.update(entries)
     validate_bundle(translations, source_catalog(upstream, translations))
     data = b"\n".join(path.read_bytes() for path in paths)
+    if Path(bundle) == BUNDLE:
+        localize_report_fields(translations)
+        # Labeler renders localized HTML even for labels embedded in saved scenarios.
+        for key, label in DECK_LABELS.items():
+            translations[f"Piece.{key}"] = f'<html><span style="font-size: 28pt">{label}</span></html>'
+        data = "\n".join(
+            f"{_property_escape(key, key_field=True)}={_property_escape(value)}"
+            for key, value in translations.items()
+        ).encode("ascii") + b"\n"
     result = {f"Module_{code}.properties": data for code in NATIVE_LANGUAGES}
     result["original-localization/Module_es.properties"] = (Path(upstream) / "Module_es.properties").read_bytes()
     return result
+
+
+def _property_escape(value, *, key_field=False):
+    parts = []
+    for i, char in enumerate(value):
+        if char in "\\=:#! " and (key_field or char == "\\" or i == 0):
+            parts.append("\\" + char)
+        elif not " " <= char <= "~":
+            units = char.encode("utf-16-be")
+            parts.extend(f"\\u{units[j:j+2].hex()}" for j in range(0, len(units), 2))
+        else:
+            parts.append(char)
+    return "".join(parts)
+
+
+def localize_report_fields(translations):
+    """Resolve visible report values through native lookup despite the raw Report Action properties."""
+    body = "Piece." + CARD_REPORT_DETAIL
+    translations[body] = CARD_REPORT_DETAIL
+    for key, template in list(translations.items()):
+        marker = key.startswith(("Piece.!<b>$BasicName$ marker placed at ",
+                                 "Piece.?<b>$BasicName$ marker placed at Turn "))
+        card_play = key.startswith(("Piece.<b>Allied Powers play #$CardNum$",
+                                    "Piece.<b>Central Powers play #$CardNum$",
+                                    "Piece.Central Powers play #$CardNum$"))
+        if not (key == body or card_play or marker):
+            continue
+        terms = []
+        for i, part in enumerate(re.split(r"\$([^$]+)\$", template)):
+            if i % 2 == 0:
+                terms.append(json.dumps(part, ensure_ascii=False))
+            elif part in {"BasicName", "CardText"}:
+                terms.append(f'VASSAL.i18n.Localization.getInstance().translate("Piece." + {part}, {part})')
+            elif part == "location":
+                terms.append('(location.matches("Turn [0-9]+") ? "ячейку хода " + location.substring(5) : location)')
+            else:
+                terms.append(part)
+        translations[key] = "{" + " + ".join(terms) + "}"
+
+
+def card_description_keys(root):
+    """Read the actual translatable CardText traits, including keys absent in the donor."""
+    for slot in root.iter("VASSAL.build.widget.CardSlot"):
+        match = re.search(r"(?:^|[\t/])locmsg;CardText;;([^\t]+)", slot.text or "")
+        if match:
+            yield "Piece." + match[1].rstrip("\\").replace("\\/", "/")
 
 
 def russian_help_payloads():

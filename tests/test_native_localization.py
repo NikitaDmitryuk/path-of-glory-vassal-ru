@@ -21,6 +21,10 @@ class NativeLocalizationTests(unittest.TestCase):
 
     def test_native_keys_preserve_tokens_html_and_numbers(self):
         native.validate_bundle(self.translations, self.sources)
+        descriptions = set(native.card_description_keys(
+            ElementTree.parse(UPSTREAM / "buildFile.xml").getroot()))
+        self.assertTrue(descriptions)
+        self.assertFalse(descriptions - self.translations.keys())
         self.assertGreater(len(self.translations), 800)
         self.assertEqual(self.translations["Piece.Guns of August"], "АВГУСТОВСКИЕ ПУШКИ")
         self.assertEqual(self.translations["Piece.Zimmermann Telegram"], "ДЕПЕША ЦИММЕРМАНА")
@@ -69,8 +73,6 @@ class NativeLocalizationTests(unittest.TestCase):
     def test_language_aliases_and_original_spanish_resource(self):
         payload = native.native_bundle_payloads(UPSTREAM)
         russian = payload["Module_ru.properties"]
-        self.assertIn(b"\n" + native.BUNDLE.with_name("game_reports.properties").read_bytes(),
-                      russian)
         for code in native.NATIVE_LANGUAGES:
             self.assertEqual(payload[f"Module_{code}.properties"], russian)
         self.assertEqual(payload["original-localization/Module_es.properties"],

@@ -114,9 +114,45 @@ public final class CheckVassalLocalization {
         equal("Scenarios", nativeLoader.translate("missing.key", "Scenarios"), "English fallback");
         equal("Сценарии", nativeLoader.translate("PredefinedSetup.Scenarios.name", "Scenarios"), "scenario menu");
         equal("Взять карты", nativeLoader.translate("ToolbarMenu.Draw.tooltip", "Draw Cards"), "toolbar");
+        for (String deck : new String[] {"Discard Pile", "Limited War Deck", "Total War Deck",
+                                          "Removed Cards", "AP Combat Cards", "CP Combat Cards"}) {
+          String label = nativeLoader.translate("Piece." + deck, deck);
+          var rendered = new javax.swing.JLabel(label);
+          rendered.setFont(new java.awt.Font("Serif", java.awt.Font.BOLD, 40));
+          if (!javax.swing.plaf.basic.BasicHTML.isHTMLString(label)
+                || rendered.getPreferredSize().width >= 375
+                || rendered.getPreferredSize().height >= rendered.getFontMetrics(rendered.getFont()).getHeight()) {
+            throw new AssertionError("Oversized deck label: " + deck + " " + rendered.getPreferredSize());
+          }
+        }
         String report = nativeLoader.translate("TurnTracker.Turn.reportFormat", "MISSING");
         for (String token : new String[] {"$PlayerSide$", "$Turn$", "$Turn Name$", "<b>", "<br>"})
           if (!report.contains(token)) throw new AssertionError("report token lost: " + token);
+        String cardText = "May not be played after CP War Commitment Level is Total War. Add 1 VP.";
+        var values = new java.util.HashMap<String, String>(java.util.Map.of(
+            "BasicName", "Reichstag Truce", "CardNum", "9", "Extra", "",
+            "CardText", cardText, "location", "Turn 1"));
+        var reportProps = new VASSAL.build.module.properties.PropertySource() {
+          public Object getProperty(Object key) { return values.get(key); }
+          public Object getLocalizedProperty(Object key) { return getProperty(key); }
+        };
+        String name = russian.getProperty("Piece.Reichstag Truce");
+        String effect = russian.getProperty("Piece." + cardText);
+        String play = "<b>Central Powers play #$CardNum$ - $BasicName$ for the event.  $Extra$</b>";
+        String marker = "!<b>$BasicName$ marker placed at $location$.</b>";
+        String detail = "<i><b>$BasicName$:</b> $CardText$</i>";
+        equal("<b>Центральные державы разыгрывают №9 - " + name + " как событие.  </b>",
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + play, play))
+                .getLocalizedText(reportProps), "event report");
+        equal("<i><b>" + name + ":</b> " + effect + "</i>",
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + detail, detail))
+                .getLocalizedText(reportProps), "event details");
+        var markerFormat = new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + marker, marker));
+        equal("!<b>" + name + " — жетон поставлен в ячейку хода 1.</b>",
+            markerFormat.getLocalizedText(reportProps), "marker on turn track");
+        values.put("location", "Berlin");
+        equal("!<b>" + name + " — жетон поставлен в Berlin.</b>",
+            markerFormat.getLocalizedText(reportProps), "marker in geographical location");
         BasicPiece piece = new BasicPiece("piece;;;;Guns of August");
         String type = piece.getType();
         equal("Guns of August", piece.getName(), "underlying event name");
