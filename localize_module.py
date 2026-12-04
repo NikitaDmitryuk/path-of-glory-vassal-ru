@@ -67,7 +67,7 @@ def _configure_name(node):
     return node.get(attribute, "")
 
 
-def source_catalog(upstream):
+def source_catalog(upstream, extra_keys=()):
     """Resolve native keys against the pinned English XML, not Spanish values.
 
     Piece keys contain their English source verbatim. Component keys come from
@@ -83,7 +83,7 @@ def source_catalog(upstream):
         for child in node:
             visit(child, parents + [node])
     visit(root, [])
-    keys = set(donor)
+    keys = set(donor) | set(extra_keys)
     keys.update(key.replace("Clear Move History (ALT CTRL M)", "Clear Move History (CTRL SHIFT M)")
                 for key in donor if "Clear Move History" in key)
     keys.update(key.replace("..GlobalKeyCommand.", "..MassKeyCommand.")
@@ -170,9 +170,18 @@ def configure_localization(build_file):
 
 def native_bundle_payloads(upstream, bundle=BUNDLE):
     """Russian aliases, plus the untouched donor bundle under an archival path."""
-    translations = read_properties(bundle)
-    validate_bundle(translations, source_catalog(upstream))
-    data = Path(bundle).read_bytes()
+    paths = [Path(bundle)]
+    if Path(bundle) == BUNDLE:
+        paths.extend(BUNDLE.with_name(name) for name in
+                     ("game_reports.properties", "hand_buttons.properties"))
+    translations = {}
+    for path in paths:
+        entries = read_properties(path)
+        if translations.keys() & entries.keys():
+            raise ValueError(f"Duplicate translation across bundles: {path.name}")
+        translations.update(entries)
+    validate_bundle(translations, source_catalog(upstream, translations))
+    data = b"\n".join(path.read_bytes() for path in paths)
     result = {f"Module_{code}.properties": data for code in NATIVE_LANGUAGES}
     result["original-localization/Module_es.properties"] = (Path(upstream) / "Module_es.properties").read_bytes()
     return result

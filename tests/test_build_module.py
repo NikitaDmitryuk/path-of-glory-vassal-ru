@@ -3,6 +3,7 @@ from base64 import b64decode
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree
@@ -25,6 +26,15 @@ def card_image(data, suffix):
 
 
 class TranslationValidationTests(unittest.TestCase):
+    def test_normalizes_nonstandard_svg_image_mime_types(self):
+        upstream = builder.ROOT / "upstream/PathsOfGlory/images"
+        for key in ("cp05", "cp08"):
+            source = (upstream / f"card_{key}.svg").read_bytes()
+            self.assertIn(b"data:img/png;base64,", source)
+            normalized = builder.normalize_svg_data_uris(source)
+            self.assertIn(b"data:image/png;base64,", normalized)
+            self.assertNotIn(b"data:img/", normalized)
+
     def test_rejects_duplicate_keys_and_invalid_entries(self):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "cards.json"
@@ -83,7 +93,8 @@ class BuiltModuleTests(unittest.TestCase):
                              for name in self.module.namelist()))
 
     def test_adds_rules_without_changing_game_configuration(self):
-        source = ElementTree.parse(self.upstream / "buildFile.xml").getroot()
+        source = ElementTree.fromstring(builder.localize_card_count_display(
+            (self.upstream / "buildFile.xml").read_bytes()))
         target = ElementTree.fromstring(self.module.read("buildFile.xml"))
         self.assertEqual(target.get("version"), self.version)
         target.set("version", source.get("version"))
@@ -125,6 +136,26 @@ class BuiltModuleTests(unittest.TestCase):
                     image.verify()
             counts[path.parent.name] += 1
         self.assertEqual(counts, {"images": 134, "images_es": 130})
+
+    def test_race_to_sea_and_entrench_keep_their_source_artwork(self):
+        # These two often-used faces have the same photo-to-text layout. Keep
+        # their source illustration intact while replacing the text and phase.
+        for key in ("cp08", "ap12", "cp06"):
+            name = f"images/card_{key}.svg"
+            with self.subTest(card=key):
+                original_svg = subprocess.check_output([
+                    "rsvg-convert", str(self.upstream / name)
+                ])
+                with Image.open(BytesIO(original_svg)) as original:
+                    source = original.convert("RGBA")
+                with card_image(self.module.read(name), ".svg") as rendered:
+                    localized = rendered.convert("RGBA")
+                artwork = (36, 90, 337, 222)
+                self.assertIsNone(ImageChops.difference(
+                    source.crop(artwork).convert("RGB"),
+                    localized.crop(artwork).convert("RGB"),
+                ).getbbox())
+                self.assertGreater(len(set(localized.crop(artwork).getdata())), 100)
 
     def test_optional_card_old_text_is_erased_and_strip_preserved(self):
         name = "images/card_ap62-Sixtus-Bitterwoods.png"

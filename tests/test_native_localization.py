@@ -68,7 +68,9 @@ class NativeLocalizationTests(unittest.TestCase):
 
     def test_language_aliases_and_original_spanish_resource(self):
         payload = native.native_bundle_payloads(UPSTREAM)
-        russian = native.BUNDLE.read_bytes()
+        russian = payload["Module_ru.properties"]
+        self.assertIn(b"\n" + native.BUNDLE.with_name("game_reports.properties").read_bytes(),
+                      russian)
         for code in native.NATIVE_LANGUAGES:
             self.assertEqual(payload[f"Module_{code}.properties"], russian)
         self.assertEqual(payload["original-localization/Module_es.properties"],

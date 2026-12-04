@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -10,6 +11,8 @@ import struct
 import subprocess
 import tempfile
 from xml.etree import ElementTree
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = ROOT / "manifest.json"
@@ -52,6 +55,21 @@ def _png_size(data: bytes) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
+def _restore_terrain_icons(rendered, original):
+    """Keep the original map symbols at native size in the translated rows."""
+    boxes = ((85, 452, 171, 489), (104, 498, 152, 542),
+             (104, 546, 152, 591), (104, 594, 152, 638),
+             (104, 644, 152, 690), (104, 702, 152, 750),
+             (104, 760, 152, 807))
+    with Image.open(BytesIO(rendered)) as target, Image.open(original) as source:
+        for box, center_y in zip(boxes, range(464, 777, 52)):
+            icon = source.crop(box)
+            target.paste(icon, (98 - icon.width // 2, center_y - icon.height // 2))
+        output = BytesIO()
+        target.save(output, "PNG")
+        return output.getvalue()
+
+
 def render_aids(upstream, regular, bold) -> dict[str, bytes]:
     """Return deterministic PNG overrides keyed by module archive path.
 
@@ -79,6 +97,8 @@ def render_aids(upstream, regular, bold) -> dict[str, bytes]:
             render_path = temp / item["svg"]
             render_path.write_bytes(svg_data)
             image = subprocess.check_output([converter, str(render_path)])
+            if item["source"] == "CombatTables.png":
+                image = _restore_terrain_icons(image, source_path)
             if _png_size(image) != tuple(item["dimensions"]):
                 raise ValueError(f"Rendered dimensions changed for {item['svg']}")
             for archive_path in item["archive_paths"]:
