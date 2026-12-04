@@ -1,16 +1,18 @@
 """Export the actual built card faces for visual review; never re-render the text."""
 import argparse
 from base64 import b64decode
-from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import sys
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from module_version import module_path
 
 
 def export(module_path, output):
@@ -64,16 +66,16 @@ def export(module_path, output):
         filename = f"sheet-{offset // 16 + 1:02d}.png"
         sheet.save(output / filename)
         sheets.append(filename)
-    manifest = {"module": module_path.name, "sha256": sha256(module_path.read_bytes()).hexdigest(),
+    manifest = {"module": module_path.name,
                 "card_count": len(cards), "cards": [key + ".png" for key, _ in cards],
                 "sheets": sheets, "resources": resources, "resource_count": len(resources)}
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"{output}: {len(cards)} cards, {len(sheets)} sheets; manifest.json records the module hash")
+    print(f"{output}: {len(cards)} cards, {len(sheets)} sheets; manifest.json records the module filename")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--module", type=Path, default=ROOT / "dist/Paths_of_Glory_10.8_ru.vmod")
+    parser.add_argument("--module", type=Path, default=module_path())
     parser.add_argument("--output", type=Path, default=ROOT / "dist/previews")
     args = parser.parse_args()
     export(args.module, args.output)

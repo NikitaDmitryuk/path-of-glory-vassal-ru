@@ -16,6 +16,8 @@ from localization.ru.aids.render_aids import render_aids
 from render_panels import render_panels
 from render_headers import translate_card_header
 
+from module_version import effective_version, module_path
+
 from localize_module import configure_localization, native_bundle_payloads, russian_help_payloads
 
 ROOT = Path(__file__).resolve().parent
@@ -155,7 +157,8 @@ def localized_graphics(upstream, regular, bold):
     return result
 
 
-def build(upstream, output, regular, bold):
+def build(upstream, output, regular, bold, version=None):
+    version = effective_version(version, upstream)
     if output.suffix.lower() != ".vmod":
         raise ValueError("Выходной файл должен иметь расширение .vmod")
     if not shutil.which("rsvg-convert"):
@@ -177,8 +180,17 @@ def build(upstream, output, regular, bold):
         key: render(face, *translations[key], regular, bold)
         for key, face in faces.items()
     }
-    replacement = {"buildFile.xml": configure_localization(
-        add_russian_rules((upstream / "buildFile.xml").read_bytes()))}
+    build_file = (upstream / "buildFile.xml").read_bytes()
+    build_file, count = re.subn(rb'(<VASSAL\.build\.GameModule\b[^>]*\bversion=")[^"]+(?=")',
+                                lambda match: match[1] + version.encode(), build_file, count=1)
+    if count != 1:
+        raise ValueError("Missing module version in buildFile.xml")
+    moduledata = (upstream / "moduledata").read_bytes()
+    moduledata, count = re.subn(rb"<version>[^<]+</version>", f"<version>{version}</version>".encode(), moduledata)
+    if count != 1:
+        raise ValueError("Expected one module version in moduledata")
+    replacement = {"buildFile.xml": configure_localization(add_russian_rules(build_file)),
+                   "moduledata": moduledata}
     replacement.update(native_bundle_payloads(upstream))
     replacement.update(russian_help_payloads())
     replacement.update(localized_graphics(upstream, regular, bold))
@@ -227,14 +239,16 @@ def system_font(family):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, default=ROOT / "upstream/PathsOfGlory")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist/Paths_of_Glory_10.8_ru.vmod")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--version", help="Four-part RU version (default: MODULE_VERSION or upstream base + .0)")
     parser.add_argument("--regular")
     parser.add_argument("--bold")
     args = parser.parse_args()
     if not (args.upstream / "buildFile.xml").is_file():
         parser.error("Исходники модуля не найдены. См. раздел «Сборка» в README.md.")
     build(
-        args.upstream, args.output,
+        args.upstream, args.output or module_path(args.version, args.upstream),
         args.regular or system_font("Noto Sans:style=Regular"),
         args.bold or system_font("Noto Sans:style=Bold"),
+        version=args.version,
     )

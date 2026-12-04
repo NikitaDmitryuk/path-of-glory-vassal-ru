@@ -3,7 +3,6 @@ name: Build and release
 on:
   push:
     branches: [main]
-    tags: ['ru-v*']
   pull_request:
   workflow_dispatch:
 
@@ -13,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      filename: ${{ steps.version.outputs.filename }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +25,16 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+
+      - name: Set four-part module version
+        id: version
+        env:
+          BUILD_REVISION: ${{ github.run_number }}
+        run: |
+          version="$(python module_version.py --revision "$BUILD_REVISION")"
+          echo "MODULE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "filename=$(MODULE_VERSION="$version" python module_version.py --filename)" >> "$GITHUB_OUTPUT"
 
       - name: Install build dependencies
         run: |
@@ -35,10 +47,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Paths_of_Glory_10.8_ru
-          path: |
-            dist/Paths_of_Glory_10.8_ru.vmod
-            dist/Paths_of_Glory_10.8_ru.vmod.sha256
+          name: Paths_of_Glory_${{ steps.version.outputs.version }}_ru
+          path: dist/${{ steps.version.outputs.filename }}
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
@@ -48,25 +58,28 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ru-v')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-24.04
+    concurrency:
+      group: release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+
       - uses: actions/download-artifact@v4
         with:
-          name: Paths_of_Glory_10.8_ru
+          name: Paths_of_Glory_${{ needs.build.outputs.version }}_ru
           path: dist
 
-      - name: Publish GitHub Release
+      - name: Publish immutable GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --verify-tag \
-            --title "Пути славы 10.8 — $GITHUB_REF_NAME" \
-            --notes "Русские тексты 134 лицевых сторон карт и правила GaGa Games. Откройте .vmod в VASSAL. Ограничения описаны в README." \
-            dist/Paths_of_Glory_10.8_ru.vmod \
-            dist/Paths_of_Glory_10.8_ru.vmod.sha256
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: python tools/publish_release.py --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"

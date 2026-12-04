@@ -1,5 +1,6 @@
 PYTHON ?= .venv/bin/python
 VASSAL_LIB ?= /usr/share/java/vassal/lib
+MODULE_FILE = dist/$(shell $(PYTHON) module_version.py --filename)
 
 .PHONY: help bootstrap doctor test build preview check check-vassal
 
@@ -7,7 +8,7 @@ help:
 	@echo 'bootstrap  Create .venv and install pinned Python dependencies'
 	@echo 'doctor     Check system tools, fonts, Python and upstream sources'
 	@echo 'test       Run regression tests (includes two real module builds)'
-	@echo 'build      Build .vmod and its SHA-256 checksum'
+	@echo 'build      Build the versioned .vmod'
 	@echo 'preview    Export card PNGs and contact sheets from the built module'
 	@echo 'check      Run doctor, tests, build and preview'
 
@@ -23,7 +24,6 @@ test:
 
 build:
 	$(PYTHON) build_module.py
-	cd dist && sha256sum Paths_of_Glory_10.8_ru.vmod > Paths_of_Glory_10.8_ru.vmod.sha256
 
 preview:
 	$(PYTHON) tools/preview_cards.py
@@ -31,7 +31,7 @@ preview:
 check-vassal:
 	mkdir -p dist/vassal-check
 	javac -cp "$(VASSAL_LIB)/*" -d dist/vassal-check tools/CheckVassalLocalization.java
-	java -Djava.awt.headless=true -cp "dist/vassal-check:$(VASSAL_LIB)/*" CheckVassalLocalization dist/Paths_of_Glory_10.8_ru.vmod
+	java -Djava.awt.headless=true -cp "dist/vassal-check:$(VASSAL_LIB)/*" CheckVassalLocalization $(MODULE_FILE)
 
 check:
 	$(MAKE) doctor

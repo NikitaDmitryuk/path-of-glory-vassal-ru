@@ -11,6 +11,7 @@ from zipfile import ZipFile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import build_module as builder
+from module_version import effective_version, module_filename
 
 
 def card_image(data, suffix):
@@ -50,7 +51,8 @@ class BuiltModuleTests(unittest.TestCase):
         cls.temp = TemporaryDirectory()
         cls.addClassCleanup(cls.temp.cleanup)
         cls.upstream = builder.ROOT / "upstream/PathsOfGlory"
-        cls.output = Path(cls.temp.name) / "ru.vmod"
+        cls.version = effective_version()
+        cls.output = Path(cls.temp.name) / module_filename(cls.version)
         cls.regular = builder.system_font("Noto Sans:style=Regular")
         cls.bold = builder.system_font("Noto Sans:style=Bold")
         from localize_module import native_bundle_payloads, russian_help_payloads
@@ -65,7 +67,7 @@ class BuiltModuleTests(unittest.TestCase):
     def test_preserves_runtime_resources_and_scenarios(self):
         count = 0
         for name in self.module.namelist():
-            if name in ("rules-ru.pdf", "buildFile.xml") or builder.CARD.fullmatch(Path(name).name):
+            if name in ("rules-ru.pdf", "buildFile.xml", "moduledata") or builder.CARD.fullmatch(Path(name).name):
                 continue
             if name in self.replacements:
                 self.assertEqual(self.module.read(name), self.replacements[name])
@@ -83,6 +85,8 @@ class BuiltModuleTests(unittest.TestCase):
     def test_adds_rules_without_changing_game_configuration(self):
         source = ElementTree.parse(self.upstream / "buildFile.xml").getroot()
         target = ElementTree.fromstring(self.module.read("buildFile.xml"))
+        self.assertEqual(target.get("version"), self.version)
+        target.set("version", source.get("version"))
         rules = [node for node in target.iter() if node.get("pdfFile") == "rules-ru.pdf"]
         self.assertEqual(len(rules), 1)
         for parent in target.iter():
@@ -99,6 +103,14 @@ class BuiltModuleTests(unittest.TestCase):
         self.assertEqual(ElementTree.tostring(source), ElementTree.tostring(target))
         self.assertEqual(self.module.read("rules-ru.pdf"),
                          (builder.ROOT / "docs/rules.pdf").read_bytes())
+
+    def test_moduledata_changes_only_version_and_matches_filename(self):
+        source = ElementTree.parse(self.upstream / "moduledata").getroot()
+        target = ElementTree.fromstring(self.module.read("moduledata"))
+        self.assertEqual(target.findtext("version"), self.version)
+        self.assertEqual(self.output.name, module_filename(self.version))
+        target.find("version").text = source.findtext("version")
+        self.assertEqual(ElementTree.tostring(source), ElementTree.tostring(target))
 
     def test_all_card_faces_replaced_and_decodable(self):
         counts = {"images": 0, "images_es": 0}
