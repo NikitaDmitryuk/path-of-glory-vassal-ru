@@ -1,6 +1,7 @@
 PYTHON ?= .venv/bin/python
+VASSAL_LIB ?= /usr/share/java/vassal/lib
 
-.PHONY: help bootstrap doctor test build preview check
+.PHONY: help bootstrap doctor test build preview check check-vassal
 
 help:
 	@echo 'bootstrap  Create .venv and install pinned Python dependencies'
@@ -26,6 +27,11 @@ build:
 
 preview:
 	$(PYTHON) tools/preview_cards.py
+
+check-vassal:
+	mkdir -p dist/vassal-check
+	javac -cp "$(VASSAL_LIB)/*" -d dist/vassal-check tools/CheckVassalLocalization.java
+	java -Djava.awt.headless=true -cp "dist/vassal-check:$(VASSAL_LIB)/*" CheckVassalLocalization dist/Paths_of_Glory_10.8_ru.vmod
 
 check:
 	$(MAKE) doctor

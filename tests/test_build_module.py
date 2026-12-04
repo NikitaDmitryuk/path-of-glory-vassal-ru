@@ -53,6 +53,11 @@ class BuiltModuleTests(unittest.TestCase):
         cls.output = Path(cls.temp.name) / "ru.vmod"
         cls.regular = builder.system_font("Noto Sans:style=Regular")
         cls.bold = builder.system_font("Noto Sans:style=Bold")
+        from localize_module import native_bundle_payloads, russian_help_payloads
+        cls.replacements = {
+            **native_bundle_payloads(cls.upstream), **russian_help_payloads(),
+            **builder.localized_graphics(cls.upstream, cls.regular, cls.bold),
+        }
         builder.build(cls.upstream, cls.output, cls.regular, cls.bold)
         cls.module = ZipFile(cls.output)
         cls.addClassCleanup(cls.module.close)
@@ -61,6 +66,9 @@ class BuiltModuleTests(unittest.TestCase):
         count = 0
         for name in self.module.namelist():
             if name in ("rules-ru.pdf", "buildFile.xml") or builder.CARD.fullmatch(Path(name).name):
+                continue
+            if name in self.replacements:
+                self.assertEqual(self.module.read(name), self.replacements[name])
                 continue
             with self.subTest(name=name):
                 self.assertEqual(self.module.read(name), (self.upstream / name).read_bytes())
@@ -81,6 +89,9 @@ class BuiltModuleTests(unittest.TestCase):
             if rules[0] in list(parent):
                 parent.remove(rules[0])
         for tree in (source, target):
+            for child in list(tree):
+                if child.tag == "VASSAL.i18n.Language":
+                    tree.remove(child)
             for node in tree.iter():
                 node.tail = None
                 if node.text and not node.text.strip():

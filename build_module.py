@@ -12,6 +12,11 @@ from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from PIL import Image, ImageDraw, ImageFont
+from localization.ru.aids.render_aids import render_aids
+from render_panels import render_panels
+from render_headers import translate_card_header
+
+from localize_module import configure_localization, native_bundle_payloads, russian_help_payloads
 
 ROOT = Path(__file__).resolve().parent
 CARD = re.compile(r"card_((?:ap|cp)\d\d[^.]*)\.(svg|png)")
@@ -109,6 +114,8 @@ def render(face, title, body, regular, bold):
         draw.text((width / 2, y), line, font=body_font, fill=ink, anchor="mt")
         y += size + 4
 
+    translate_card_header(image, face, regular, bold)
+
     buffer = BytesIO()
     image.save(buffer, "PNG", optimize=True)
     return buffer.getvalue(), width, height
@@ -138,6 +145,16 @@ def add_russian_rules(build_file):
     return build_file.replace(original, original + b"\n        " + russian, 1)
 
 
+def localized_graphics(upstream, regular, bold):
+    result = {}
+    for renderer in (render_aids, render_panels):
+        additions = renderer(upstream, regular, bold)
+        if result.keys() & additions.keys():
+            raise ValueError("Повторяющийся ресурс локализации")
+        result.update(additions)
+    return result
+
+
 def build(upstream, output, regular, bold):
     if output.suffix.lower() != ".vmod":
         raise ValueError("Выходной файл должен иметь расширение .vmod")
@@ -160,7 +177,11 @@ def build(upstream, output, regular, bold):
         key: render(face, *translations[key], regular, bold)
         for key, face in faces.items()
     }
-    replacement = {"buildFile.xml": add_russian_rules((upstream / "buildFile.xml").read_bytes())}
+    replacement = {"buildFile.xml": configure_localization(
+        add_russian_rules((upstream / "buildFile.xml").read_bytes()))}
+    replacement.update(native_bundle_payloads(upstream))
+    replacement.update(russian_help_payloads())
+    replacement.update(localized_graphics(upstream, regular, bold))
     ElementTree.fromstring(replacement["buildFile.xml"])
     for folder in ("images", "images_es"):
         for path in (upstream / folder).iterdir():
@@ -179,6 +200,8 @@ def build(upstream, output, regular, bold):
         files.extend(sorted(p for p in (upstream / directory).rglob("*") if p.is_file()))
     payload = {file.relative_to(upstream).as_posix(): file for file in files}
     payload["rules-ru.pdf"] = ROOT / "docs/rules.pdf"
+    for name in replacement:
+        payload.setdefault(name, None)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temp:
         archive = Path(temp) / output.name

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def export(module_path, output):
     output.mkdir(parents=True, exist_ok=True)
     cards = []
+    resources = []
     with ZipFile(module_path) as module:
         names = sorted(name for name in module.namelist() if name.startswith("images/card_")
                        and Path(name).suffix in (".svg", ".png"))
@@ -32,6 +33,24 @@ def export(module_path, output):
                 image = raw.convert("RGB")
             image.save(output / f"{key}.png")
             cards.append((key, image))
+        resource_dir = output / "resources"
+        for name in sorted(module.namelist()):
+            path = Path(name)
+            if path.parent.as_posix() != "images" or path.name.startswith("card_"):
+                continue
+            data = module.read(name)
+            source = ROOT / "upstream/PathsOfGlory" / name
+            if source.is_file() and source.read_bytes() == data:
+                continue
+            try:
+                with Image.open(BytesIO(data)) as raw:
+                    image = raw.convert("RGBA")
+            except Exception:
+                continue
+            resource_dir.mkdir(exist_ok=True)
+            filename = path.name + ".png"
+            image.save(resource_dir / filename)
+            resources.append("resources/" + filename)
     if not cards:
         raise ValueError("No card faces found in the module")
     sheets = []
@@ -47,7 +66,7 @@ def export(module_path, output):
         sheets.append(filename)
     manifest = {"module": module_path.name, "sha256": sha256(module_path.read_bytes()).hexdigest(),
                 "card_count": len(cards), "cards": [key + ".png" for key, _ in cards],
-                "sheets": sheets}
+                "sheets": sheets, "resources": resources, "resource_count": len(resources)}
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"{output}: {len(cards)} cards, {len(sheets)} sheets; manifest.json records the module hash")
 

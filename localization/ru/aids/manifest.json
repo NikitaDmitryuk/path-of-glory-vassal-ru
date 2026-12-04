@@ -1,0 +1,486 @@
+{
+  "upstream": "Paths of Glory 10.8",
+  "upstream_revision": "2bf54158a7eaa1127cf95f7f113f283de466ac72",
+  "audit_method": "Visual transcription from each pinned 10.8 source PNG at native resolution. Numeric grids, thresholds, totals, signs, turn numbers, and restrictions are listed per asset below; source SHA-256 binds this audit to its exact original.",
+  "assets": [
+    {
+      "source": "CombatTables.png",
+      "source_sha256": "4872d1f91acbfdcb6af1e13be5f326fcd3940be849fd7df618bb6f7116c41d99",
+      "svg": "combat_tables.svg",
+      "dimensions": [
+        1131,
+        827
+      ],
+      "archive_paths": [
+        "images/CombatTables.png",
+        "images_es/CombatTables.png"
+      ],
+      "numeric_audit": {
+        "corps_factors": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8+"
+        ],
+        "corps_fire": [
+          [
+            "–",
+            "–",
+            "–",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "2"
+          ],
+          [
+            "–",
+            "–",
+            "–",
+            "1",
+            "1",
+            "1",
+            "1",
+            "2",
+            "2"
+          ],
+          [
+            "–",
+            "–",
+            "1",
+            "1",
+            "1",
+            "2",
+            "2",
+            "2",
+            "3"
+          ],
+          [
+            "–",
+            "1",
+            "1",
+            "1",
+            "2",
+            "2",
+            "2",
+            "3",
+            "3"
+          ],
+          [
+            "1",
+            "1",
+            "1",
+            "2",
+            "2",
+            "2",
+            "3",
+            "3",
+            "4"
+          ],
+          [
+            "1",
+            "1",
+            "1",
+            "2",
+            "2",
+            "3",
+            "3",
+            "4",
+            "4"
+          ]
+        ],
+        "army_factors": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6–8",
+          "9–11",
+          "12–14",
+          "15",
+          "16+"
+        ],
+        "army_fire": [
+          [
+            "–",
+            "1",
+            "1",
+            "2",
+            "2",
+            "3",
+            "3",
+            "4",
+            "4",
+            "5"
+          ],
+          [
+            "1",
+            "1",
+            "2",
+            "2",
+            "3",
+            "3",
+            "4",
+            "4",
+            "5",
+            "5"
+          ],
+          [
+            "1",
+            "2",
+            "2",
+            "3",
+            "3",
+            "4",
+            "4",
+            "5",
+            "5",
+            "7"
+          ],
+          [
+            "1",
+            "2",
+            "3",
+            "3",
+            "4",
+            "4",
+            "5",
+            "5",
+            "7",
+            "7"
+          ],
+          [
+            "2",
+            "3",
+            "3",
+            "4",
+            "4",
+            "5",
+            "5",
+            "7",
+            "7",
+            "7"
+          ],
+          [
+            "2",
+            "3",
+            "4",
+            "4",
+            "5",
+            "5",
+            "7",
+            "7",
+            "7",
+            "7"
+          ]
+        ],
+        "terrain": [
+          "Равнина: —; отмена отступления Нет; остановка Нет; фланг Да",
+          "Горы: огонь атакующего 1L; Да; Да; Нет",
+          "Болото: огонь атакующего 1L; Да; Да; Нет",
+          "Лес: —; Да; Да; Да",
+          "Пустыня: нет летнего боя при входе и выходе; Да; Да; Да",
+          "Окоп 1: атакующий 1L, защитник 1R; Да; Нет; Нет",
+          "Окоп 2: атакующий 2L, защитник 1R; Да; Нет; Нет"
+        ]
+      }
+    },
+    {
+      "source": "POG PAC-1 TablesBack.png",
+      "source_sha256": "1e097ecc00587417ef3ce5d246749bb1a62cef93a8bf9caef2929e3cf61dd14b",
+      "svg": "tables_back.svg",
+      "dimensions": [
+        1275,
+        1650
+      ],
+      "archive_paths": [
+        "images/POG PAC-1 TablesBack.png",
+        "images_es/POG PAC-1 TablesBack.png"
+      ],
+      "numeric_audit": {
+        "replacement_costs": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2
+        ],
+        "special_rules": [
+          "Ограничения относятся к августу 1914",
+          "Движение ЦД ограничено до события Race to the Sea или состояния войны ЦД 4+",
+          "Бросок осады: −2 в августе и сентябре 1914",
+          "Проверка уровня вовлечённости в войну не проводится в августе 1914 и вводном сценарии"
+        ],
+        "victory_points_event_values": [
+          1,
+          1,
+          1,
+          3,
+          1,
+          1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "phase_values": [
+          "−1",
+          "+1",
+          "−1",
+          "−1 or +1",
+          "−1/winter",
+          "−1/turn",
+          "+1/turn",
+          "+1/turn",
+          "+1/turn"
+        ],
+        "replacement_event_effects": [
+          "Подлодки без ограничений: −1 BR ОП за ход до Convoy",
+          "Walter Rathenau: +1 GE ОП за ход",
+          "Zeppelin Raids: BR ОП −4 в этот ход, минимум 0"
+        ]
+      }
+    },
+    {
+      "source": "POG PAC-3 War Status.png",
+      "source_sha256": "1e9a4dec3fcaa6c8b55090f5db285af60ec052c2a9970d066812213ac83b3e22",
+      "svg": "war_status.svg",
+      "dimensions": [
+        1650,
+        1275
+      ],
+      "archive_paths": [
+        "images/POG PAC-3 War Status.png",
+        "images_es/POG PAC-3 War Status.png"
+      ],
+      "numeric_audit": {
+        "central_powers_ws": [
+          2,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "central_powers_total": 25,
+        "allied_powers_ws": [
+          2,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "allied_powers_total": 23,
+        "restrictions": "Turn 1; turn 16; combined war status 30; event order constraints visually checked against original"
+      }
+    },
+    {
+      "source": "POG PAC-3-VP track.png",
+      "source_sha256": "9100b650f4a79abebfec1ffab9c085e7be650fde3711b246d33b91b98109db35",
+      "svg": "vp_track.svg",
+      "dimensions": [
+        1650,
+        1275
+      ],
+      "archive_paths": [
+        "images/POG PAC-3-VP track.png",
+        "images_es/POG PAC-3-VP track.png"
+      ],
+      "numeric_audit": {
+        "turns": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "initial_total": 10,
+        "campaign_thresholds": {
+          "AP_max": 9,
+          "draw": "10–12 (10 if Brest-Litovsk played)",
+          "CP_min": "13 (11 if Brest-Litovsk played)"
+        },
+        "event_changes": [
+          "−1",
+          "+1",
+          "−x",
+          "+x",
+          "+/−x",
+          "+1",
+          "−1",
+          "−1",
+          "+1",
+          "+1",
+          "−1",
+          "+1",
+          "−1",
+          "+1",
+          "−1",
+          "+1/+2",
+          "−1",
+          "−1",
+          "−1"
+        ]
+      }
+    },
+    {
+      "source": "PeaceTermsTable.png",
+      "source_sha256": "256718bea90a9c63cd7f0a75b122668c8bb0196028055b3657b51abdfa83feea",
+      "svg": "peace_terms.svg",
+      "dimensions": [
+        1184,
+        732
+      ],
+      "archive_paths": [
+        "images/PeaceTermsTable.png",
+        "images_es/PeaceTermsTable.png"
+      ],
+      "numeric_audit": {
+        "combined_war_status_rows": [
+          "0–19",
+          "20+"
+        ],
+        "die_faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "central_powers_offer": [
+          [
+            "+1",
+            "+1",
+            "+1",
+            "—",
+            "—",
+            "−1"
+          ],
+          [
+            "+1",
+            "+1",
+            "—",
+            "—",
+            "—",
+            "−1"
+          ]
+        ],
+        "allied_offer": [
+          [
+            "−1",
+            "−1",
+            "−1",
+            "—",
+            "—",
+            "+1"
+          ],
+          [
+            "−1",
+            "−1",
+            "—",
+            "—",
+            "—",
+            "+1"
+          ]
+        ],
+        "offer_thresholds": {
+          "CP_VP_min": 11,
+          "AP_VP_max": 9
+        }
+      }
+    },
+    {
+      "source": "vp_table.png",
+      "source_sha256": "0747b2b127d23bea10a877ec32b7182d4b5c89ed3bd077e0e1570b43da7ee478",
+      "svg": "vp_table.svg",
+      "dimensions": [
+        590,
+        800
+      ],
+      "archive_paths": [
+        "images/vp_table.png",
+        "images_es/vp_table.png"
+      ],
+      "numeric_audit": {
+        "event_values": [
+          1,
+          1,
+          1,
+          3,
+          1,
+          1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "action_attrition_siege_values": [
+          -1,
+          1,
+          -1,
+          "−1 or +1"
+        ],
+        "war_status_phase_values": [
+          "−1/winter",
+          "−1/turn",
+          "+1/turn",
+          "+1/turn",
+          "+1/turn"
+        ]
+      }
+    }
+  ]
+}
