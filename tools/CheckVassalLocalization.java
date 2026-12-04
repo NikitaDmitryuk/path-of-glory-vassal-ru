@@ -147,6 +147,34 @@ public final class CheckVassalLocalization {
         equal("<i><b>" + name + ":</b> " + effect + "</i>",
             new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + detail, detail))
                 .getLocalizedText(reportProps), "event details");
+        values.put("Ops", "4");
+        values.put("RevealName", "Reichstag Truce (1)");
+        String cpReveal = "<span style=\"color:#4b4b4b;\"><b>$Ops$ / $RevealName$ </b>- $Extra$$CardText$";
+        equal("<span style=\"color:#4b4b4b;\"><b>4 / " + name + " (1) </b>- " + effect,
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + cpReveal, cpReveal))
+                .getLocalizedText(reportProps), "Central Powers hand reveal");
+        values.put("BasicName", "Air Superiority");
+        values.put("RevealName", "Air Superiority (CC)");
+        values.put("Ops", "2");
+        values.put("Extra", "<i>★</i> ");
+        String alliedText = "A BR or FR attack adds +1 drm. ANA, AUS, CND, or PT do not qualify as BR for this purpose.";
+        values.put("CardText", alliedText);
+        String apReveal = "~<b>$Ops$ / $RevealName$ </b>- $Extra$$CardText$";
+        equal("~<b>2 / " + russian.getProperty("Piece.Air Superiority") + " (БК) </b>- <i>★</i> "
+                + russian.getProperty("Piece." + alliedText),
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + apReveal, apReveal))
+                .getLocalizedText(reportProps), "Allied Powers hand reveal");
+        values.put("BasicName", "German Reinforcements");
+        values.put("RevealName", "German Reinforcements");
+        values.put("Ops", "3");
+        values.put("Extra", "(9th Army)");
+        values.remove("CardText");
+        equal("<span style=\"color:#4b4b4b;\"><b>3 / НЕМЕЦКИЕ ПОДКРЕПЛЕНИЯ </b>- (9-я армия)",
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + cpReveal, cpReveal))
+                .getLocalizedText(reportProps), "reinforcements in a revealed hand");
+        values.put("BasicName", "Reichstag Truce");
+        values.put("CardText", cardText);
+        values.put("Extra", "");
         var markerFormat = new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + marker, marker));
         equal("!<b>" + name + " — жетон поставлен в ячейку хода 1.</b>",
             markerFormat.getLocalizedText(reportProps), "marker on turn track");

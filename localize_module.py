@@ -21,6 +21,10 @@ HELP_NAMES = ("HowToPlay.html", "notes.html", "updatingmodule.html")
 TOKEN = re.compile(r"\$[^$]*\$|\{\d+(?:,[^{}]*)?\}")
 TAG = re.compile(r"<[^>]*>")
 CARD_REPORT_DETAIL = "<i><b>$BasicName$:</b> $CardText$</i>"
+HAND_REVEAL_REPORTS = (
+    '<span style="color:#4b4b4b;"><b>$Ops$ / $RevealName$ </b>- $Extra$$CardText$',
+    '~<b>$Ops$ / $RevealName$ </b>- $Extra$$CardText$',
+)
 DECK_LABELS = {
     "Discard Pile": "Сброс",
     "Limited War Deck": "Ограниченная война",
@@ -241,13 +245,16 @@ def localize_report_fields(translations):
     """Resolve visible report values through native lookup despite the raw Report Action properties."""
     body = "Piece." + CARD_REPORT_DETAIL
     translations[body] = CARD_REPORT_DETAIL
+    for template in HAND_REVEAL_REPORTS:
+        translations["Piece." + template] = template
+    hand_reveals = {"Piece." + template for template in HAND_REVEAL_REPORTS}
     for key, template in list(translations.items()):
         marker = key.startswith(("Piece.!<b>$BasicName$ marker placed at ",
                                  "Piece.?<b>$BasicName$ marker placed at Turn "))
         card_play = key.startswith(("Piece.<b>Allied Powers play #$CardNum$",
                                     "Piece.<b>Central Powers play #$CardNum$",
                                     "Piece.Central Powers play #$CardNum$"))
-        if not (key == body or card_play or marker):
+        if not (key == body or key in hand_reveals or card_play or marker):
             continue
         terms = []
         for i, part in enumerate(re.split(r"\$([^$]+)\$", template)):
@@ -255,6 +262,18 @@ def localize_report_fields(translations):
                 terms.append(json.dumps(part, ensure_ascii=False))
             elif part in {"BasicName", "CardText"}:
                 terms.append(f'VASSAL.i18n.Localization.getInstance().translate("Piece." + {part}, {part})')
+            elif part == "Extra" and key in hand_reveals:
+                terms.append(
+                    'VASSAL.i18n.Localization.getInstance().translate("Piece." + Extra, Extra) + '
+                    '((Extra != "" && CardText != "" && !Extra.endsWith(" ")) ? " " : "")'
+                )
+            elif part == "RevealName":
+                # The prototype appends war status and combat markers to BasicName.
+                terms.append(
+                    '(RevealName.startsWith(BasicName) ? '
+                    'VASSAL.i18n.Localization.getInstance().translate("Piece." + BasicName, BasicName) + '
+                    'RevealName.substring(BasicName.length()).replace(" (CC)", " (БК)") : RevealName)'
+                )
             elif part == "location":
                 terms.append('(location.matches("Turn [0-9]+") ? "ячейку хода " + location.substring(5) : location)')
             else:
