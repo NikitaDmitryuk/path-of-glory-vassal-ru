@@ -173,6 +173,19 @@ def add_russian_rules(build_file):
     return build_file.replace(original, original + b"\n        " + russian, 1)
 
 
+def localize_layer_tooltips(build_file):
+    # Both unnamed LayerControl components share one native key in VASSAL 3.8.2.
+    for source, translated in (
+        ("Hide/Unhide units", "Показать или скрыть соединения"),
+        ("Hide/Unhide Trenches", "Показать или скрыть траншеи"),
+    ):
+        pattern = rb'(<VASSAL\.build\.module\.map\.LayerControl\b[^>]*\btooltip=")' + source.encode("ascii") + rb'(?=")'
+        build_file, count = re.subn(pattern, lambda match: match[1] + translated.encode("utf-8"), build_file)
+        if count != 1:
+            raise ValueError(f"Expected one LayerControl tooltip with text {source!r}")
+    return build_file
+
+
 def localized_graphics(upstream, regular, bold):
     result = {}
     for renderer in (render_aids, render_panels):
@@ -215,6 +228,7 @@ def build(upstream, output, regular, bold, version=None):
     moduledata, count = re.subn(rb"<version>[^<]+</version>", f"<version>{version}</version>".encode(), moduledata)
     if count != 1:
         raise ValueError("Expected one module version in moduledata")
+    build_file = localize_layer_tooltips(build_file)
     replacement = {"buildFile.xml": configure_localization(add_russian_rules(
                        localize_card_count_display(build_file))),
                    "moduledata": moduledata}

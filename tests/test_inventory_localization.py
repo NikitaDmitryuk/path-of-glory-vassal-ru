@@ -40,6 +40,7 @@ class InventoryLocalizationTest(unittest.TestCase):
         root = ElementTree.fromstring(localized)
         component = root.find("VASSAL.build.module.Inventory")
         self.assertEqual(component.get("text"), "Подсчёт карт")
+        self.assertEqual(component.get("name"), "Подсчёт карт")
         # The SecureName trait definitions are byte-identical, including all
         # AP/CP side, location, operation, Extra, and hidden fallback logic.
         before = re.findall(rb"calcProp;SecureName;[^;]+", original)

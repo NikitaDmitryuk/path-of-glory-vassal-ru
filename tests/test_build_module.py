@@ -103,6 +103,12 @@ class BuiltModuleTests(unittest.TestCase):
         for parent in target.iter():
             if rules[0] in list(parent):
                 parent.remove(rules[0])
+        layers = "VASSAL.build.module.map.LayerControl"
+        tooltips = {"Hide/Unhide units": "Показать или скрыть соединения",
+                    "Hide/Unhide Trenches": "Показать или скрыть траншеи"}
+        for original, localized in zip(source.iter(layers), target.iter(layers), strict=True):
+            self.assertEqual(localized.get("tooltip"), tooltips[original.get("tooltip")])
+            localized.set("tooltip", original.get("tooltip"))
         for tree in (source, target):
             for child in list(tree):
                 if child.tag == "VASSAL.i18n.Language":

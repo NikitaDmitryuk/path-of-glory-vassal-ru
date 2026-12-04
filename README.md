@@ -62,6 +62,7 @@ python build_module.py --upstream /path/to/PathsOfGlory --version 10.8.0.1
 
 - [localization/ru/cards.json](localization/ru/cards.json) — заголовки и тексты по идентификаторам карт.
 - [Источники и словарь](docs/TRANSLATION.md) — редакции, терминология и различия вариантов.
+- [Справочник по локализации модулей VASSAL](docs/VASSAL_LOCALIZATION.md) — типовые ошибки, способы исправления и проверка сборки.
 - [docs/rules.pdf](docs/rules.pdf) — правила GaGa Games; файл включается в модуль без изменений.
 - [docs/cards-ru.doc](docs/cards-ru.doc) — сохранённый исходный черновик перевода; при расхождениях ориентируйтесь на источники, перечисленные в документации.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — порядок правок и ручной проверки перед публикацией.

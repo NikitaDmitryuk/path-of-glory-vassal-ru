@@ -2,8 +2,13 @@
 import re
 
 CARD_SLOT_NAME = re.compile(rb"card_((?:ap|cp)\d\d[^.]*)\.(?:svg|png);([^/\n]+)/")
-INVENTORY = re.compile(rb'<VASSAL\.build\.module\.Inventory\b(?=[^>]*\bname="Card Count")[^>]*>')
-BUTTON_TEXT = 'Подсчёт карт'.encode('utf-8')
+ORIGINAL_NAME = "Card Count"
+COUNT_TITLE = "Подсчёт карт"
+BUTTON_TEXT = COUNT_TITLE.encode("utf-8")
+INVENTORY = re.compile(
+    rb'<VASSAL\.build\.module\.Inventory\b(?=[^>]*\bname="(?:'
+    + ORIGINAL_NAME.encode("ascii") + b"|" + BUTTON_TEXT + rb')")[^>]*>'
+)
 FORMATTED_SECURE_NAME = (
     '{SecureName.startsWith(Ops + " / " + PieceName) ? '
     'Ops + " / " + LocalizedPieceName + '
@@ -29,7 +34,7 @@ def card_name_keys(upstream):
 def localize_card_count_display(build_file):
     """Localize the count button and names while preserving SecureName gates.
 
-    This edits only Inventory's leaf/sort format and toolbar text. Its existing
+    This edits Inventory's caption and leaf/sort display formats. Its existing
     SecureName property remains unchanged, so saved scenarios retain the same
     side/location privacy rules and hidden fallback. The visible branch
     localizes PieceName only when SecureName begins with its exact Ops prefix;
@@ -57,4 +62,6 @@ def localize_card_count_display(build_file):
         raise ValueError(f"Unexpected Card Count toolbar text: {text_match.group(1)!r}")
     if text_match.group(1) != BUTTON_TEXT:
         component = component[:text_match.start(1)] + BUTTON_TEXT + component[text_match.end(1):]
+    # Inventory.addTo sets the window title directly from its configure name.
+    component = component.replace(b' name="Card Count"', b' name="' + BUTTON_TEXT + b'"', 1)
     return build_file[:component_match.start()] + component + build_file[component_match.end():]

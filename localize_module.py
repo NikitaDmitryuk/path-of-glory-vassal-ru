@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 from xml.etree import ElementTree
 
+from inventory_localization import COUNT_TITLE, ORIGINAL_NAME
+
 ROOT = Path(__file__).resolve().parent
 BUNDLE = ROOT / "localization/ru/Module_ru.properties"
 # Verified against VASSAL 3.8.2 Resources constructor; the Java check detects drift.
@@ -118,8 +120,17 @@ def source_catalog(upstream, extra_keys=()):
         try:
             component, attr = parts[-1].rsplit(".", 1)
         except ValueError:
-            continue
-        segments = parts[:-1] + [component]
+            # HidePiecesButton predates the usual class.attribute suffix and
+            # concatenates its prefix with the attribute name.
+            if parts[-1] != "HidePiecestooltip":
+                continue
+            component, attr = "HidePiecesButton", "tooltip"
+        if component.startswith(("Map.", "PlayerHand.")) and attr in {"boardPrompt", "title"}:
+            # BoardPicker has an empty native prefix, so its owning map supplies the key.
+            segments = parts[:-1] + [component, "BoardPicker"]
+            component = "BoardPicker"
+        else:
+            segments = parts[:-1] + [component]
         matches = []
         for node in index.get((component.split(".", 1)[0], attr), []):
             chain = ancestry[node][1:] + [node]
@@ -195,6 +206,12 @@ def native_bundle_payloads(upstream, bundle=BUNDLE):
     data = b"\n".join(path.read_bytes() for path in paths)
     if Path(bundle) == BUNDLE:
         localize_report_fields(translations)
+        # Inventory's native keys follow its display name in the built module.
+        original_prefix = f"Inventory.{ORIGINAL_NAME}."
+        localized_prefix = f"Inventory.{COUNT_TITLE}."
+        for key in tuple(translations):
+            if key.startswith(original_prefix):
+                translations[localized_prefix + key[len(original_prefix):]] = translations.pop(key)
         # Labeler renders localized HTML even for labels embedded in saved scenarios.
         for key, label in DECK_LABELS.items():
             translations[f"Piece.{key}"] = f'<html><span style="font-size: 28pt">{label}</span></html>'
