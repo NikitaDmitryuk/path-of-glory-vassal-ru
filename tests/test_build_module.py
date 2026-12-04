@@ -25,6 +25,14 @@ def card_image(data, suffix):
     return Image.open(BytesIO(data))
 
 
+def source_card_image(path):
+    if path.suffix == ".svg":
+        # Render the upstream pixels with a valid MIME type even on strict librsvg.
+        source = path.read_bytes().replace(b"data:img/png;base64,", b"data:image/png;base64,")
+        return Image.open(BytesIO(subprocess.check_output(["rsvg-convert"], input=source)))
+    return Image.open(path)
+
+
 class TranslationValidationTests(unittest.TestCase):
     def test_normalizes_nonstandard_svg_image_mime_types(self):
         upstream = builder.ROOT / "upstream/PathsOfGlory/images"
@@ -149,10 +157,7 @@ class BuiltModuleTests(unittest.TestCase):
         for key in ("cp08", "ap12", "cp06"):
             name = f"images/card_{key}.svg"
             with self.subTest(card=key):
-                original_svg = subprocess.check_output([
-                    "rsvg-convert", str(self.upstream / name)
-                ])
-                with Image.open(BytesIO(original_svg)) as original:
+                with source_card_image(self.upstream / name) as original:
                     source = original.convert("RGBA")
                 with card_image(self.module.read(name), ".svg") as rendered:
                     localized = rendered.convert("RGBA")
@@ -191,13 +196,8 @@ class BuiltModuleTests(unittest.TestCase):
             if not match:
                 continue
             with self.subTest(card=source.name):
-                if source.suffix == ".svg":
-                    import subprocess
-                    original = Image.open(BytesIO(subprocess.check_output(
-                        ["rsvg-convert", str(source)]))).convert("RGB")
-                else:
-                    with Image.open(source) as raw:
-                        original = raw.convert("RGB")
+                with source_card_image(source) as raw:
+                    original = raw.convert("RGB")
                 # Standard SVG strip starts at y=450; optional PNG strips vary.
                 top = special.get(match[1], 450 if source.suffix == ".svg" else 445)
                 with card_image(self.module.read("images/" + source.name), source.suffix) as raw:
