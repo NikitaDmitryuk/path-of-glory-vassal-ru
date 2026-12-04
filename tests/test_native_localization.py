@@ -16,11 +16,15 @@ UPSTREAM = native.ROOT / "upstream/PathsOfGlory"
 class NativeLocalizationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sources = native.source_catalog(UPSTREAM)
         cls.translations = native.read_properties(native.BUNDLE)
+        cls.sources = native.source_catalog(UPSTREAM, cls.translations)
 
     def test_native_keys_preserve_tokens_html_and_numbers(self):
         native.validate_bundle(self.translations, self.sources)
+        descriptions = set(native.card_description_keys(
+            ElementTree.parse(UPSTREAM / "buildFile.xml").getroot()))
+        self.assertTrue(descriptions)
+        self.assertFalse(descriptions - self.translations.keys())
         self.assertGreater(len(self.translations), 800)
         self.assertEqual(self.translations["Piece.Guns of August"], "АВГУСТОВСКИЕ ПУШКИ")
         self.assertEqual(self.translations["Piece.Zimmermann Telegram"], "ДЕПЕША ЦИММЕРМАНА")
@@ -68,9 +72,15 @@ class NativeLocalizationTests(unittest.TestCase):
 
     def test_language_aliases_and_original_spanish_resource(self):
         payload = native.native_bundle_payloads(UPSTREAM)
-        russian = native.BUNDLE.read_bytes()
+        russian = payload["Module_ru.properties"]
         for code in native.NATIVE_LANGUAGES:
             self.assertEqual(payload[f"Module_{code}.properties"], russian)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "Module_ru.properties"
+            path.write_bytes(russian)
+            keys = native.read_properties(path)
+        self.assertIn("Inventory.Подсчёт карт.nonLeafFormat", keys)
+        self.assertNotIn("Inventory.Card Count.nonLeafFormat", keys)
         self.assertEqual(payload["original-localization/Module_es.properties"],
                          (UPSTREAM / "Module_es.properties").read_bytes())
         self.assertNotIn("Module.properties", payload)  # Not selected by VASSAL 3.8.2.

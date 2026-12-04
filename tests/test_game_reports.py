@@ -1,0 +1,132 @@
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+import unittest
+from xml.etree import ElementTree
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import localize_module
+
+TOKEN = re.compile(r"\$[^$]*\$|\{\d+(?:,[^{}]*)?\}")
+TAG = re.compile(r"<[^>]*>")
+NUMBER = re.compile(r"\d+")
+
+
+def _sequence_fields(text):
+    r"""Split VASSAL's semicolon-encoded trait while retaining literal \; values."""
+    fields, field = [], []
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char == ";":
+            slashes = 0
+            j = i - 1
+            while j >= 0 and text[j] == "\\":
+                slashes += 1
+                j -= 1
+            if slashes % 2:
+                field.pop()
+                field.append(";")
+            else:
+                fields.append("".join(field))
+                field = []
+        else:
+            field.append(char)
+        i += 1
+    fields.append("".join(field))
+    return fields
+
+
+def _upstream_report_formats():
+    """Read Report Action formats from serialized pieces in pinned buildFile.xml."""
+    found = set()
+    root = ElementTree.parse(ROOT / "upstream/PathsOfGlory/buildFile.xml").getroot()
+    for node in root.iter():
+        for trait in (node.text or "").split("\t"):
+            if not trait.startswith("report;"):
+                continue
+            fields = _sequence_fields(trait)
+            if len(fields) > 2:
+                # The containing piece sequence escapes slash characters.
+                found.add(fields[2].replace("\\/", "/"))
+    return found
+
+
+def _expression_skeleton(value):
+    """Replace quoted literals while preserving all executable expression text."""
+    result = []
+    in_string = False
+    escaped = False
+    for char in value:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+                result.append('"TEXT"')
+        elif char == '"':
+            in_string = True
+        else:
+            result.append(char)
+    if in_string:
+        raise AssertionError(f"Unterminated string in report expression: {value}")
+    return "".join(result)
+
+
+class GameReportTranslationsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.translations = localize_module.read_properties(
+            ROOT / "localization/ru/game_reports.properties"
+        )
+        cls.formats = _upstream_report_formats()
+
+    def test_component_report_formats_match_upstream_contract(self):
+        component = {
+            key: value for key, value in self.translations.items()
+            if not key.startswith("Piece.")
+        }
+        self.assertEqual(len(component), 13)
+        self.assertTrue(all("reportFormat" in key for key in component))
+        localize_module.validate_bundle(
+            component, localize_module.source_catalog(ROOT / "upstream/PathsOfGlory")
+        )
+
+    def test_piece_reports_match_serialized_upstream_traits(self):
+        piece_reports = {
+            key[6:]: value for key, value in self.translations.items()
+            if key.startswith("Piece.")
+        }
+        self.assertGreaterEqual(len(piece_reports), 50)
+        self.assertTrue(set(piece_reports).issubset(self.formats))
+        for source, translated in piece_reports.items():
+            with self.subTest(source=source[:90]):
+                self.assertEqual(Counter(TOKEN.findall(source)), Counter(TOKEN.findall(translated)))
+                self.assertEqual(TAG.findall(source), TAG.findall(translated))
+                self.assertEqual(NUMBER.findall(source), NUMBER.findall(translated))
+                if source[:1] in ("!", "?", "~", "`"):
+                    self.assertEqual(source[0], translated[0])
+                if source.startswith("{"):
+                    self.assertEqual(_expression_skeleton(source), _expression_skeleton(translated))
+
+    def test_dynamic_gameplay_report_expressions_are_localized_without_code_changes(self):
+        dynamic = {
+            key[6:]: value for key, value in self.translations.items()
+            if key.startswith("Piece.") and key[6:].startswith("{")
+        }
+        self.assertEqual(len(dynamic), 6)
+        self.assertTrue(any("активации" in value for value in dynamic.values()))
+        self.assertTrue(any("резерв пуст" in value for value in dynamic.values()))
+
+    def test_draw_and_hand_reports_are_russian(self):
+        self.assertTrue(any("Союзники" in value for value in self.translations.values()))
+        self.assertTrue(any("ЦД" in value for value in self.translations.values()))
+        self.assertFalse(any("draw" in value.lower() for value in self.translations.values()))
+
+
+if __name__ == "__main__":
+    unittest.main()

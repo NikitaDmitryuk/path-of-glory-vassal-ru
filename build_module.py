@@ -19,6 +19,7 @@ from render_headers import translate_card_header
 from module_version import effective_version, module_path
 
 from localize_module import configure_localization, native_bundle_payloads, russian_help_payloads
+from inventory_localization import localize_card_count_display
 
 ROOT = Path(__file__).resolve().parent
 CARD = re.compile(r"card_((?:ap|cp)\d\d[^.]*)\.(svg|png)")
@@ -80,13 +81,38 @@ def text_bottom(image, face):
     return TEXT_BOTTOM.get(key, image.height - 82)
 
 
+def normalize_svg_data_uris(source):
+    """Repair the upstream ``data:img/...`` typo before rasterization.
+
+    Some 10.8 cards use the nonstandard ``img`` media-type prefix. A few
+    librsvg versions accept it while others silently discard the embedded
+    illustration, so normalize data URIs before calling the external renderer.
+    """
+    return re.sub(rb"data:img/([A-Za-z0-9.+-]+);base64,",
+                  rb"data:image/\1;base64,", source)
+
+
+def validate_artwork(image, face):
+    """Fail if source rasterization lost the card's illustration."""
+    width, height = image.size
+    artwork = image.crop((40, 95, width - 40, min(220, height - 82)))
+    alpha = artwork.getchannel("A")
+    opaque = sum(value == 255 for value in alpha.getdata()) / (artwork.width * artwork.height)
+    colors = len(set(artwork.convert("RGB").getdata()))
+    if opaque < 0.95 or colors < 100:
+        raise ValueError(f"Не удалось прочитать иллюстрацию карты {face.name}")
+
+
 def render(face, title, body, regular, bold):
     if face.suffix == ".svg":
-        source = BytesIO(subprocess.check_output(["rsvg-convert", str(face)]))
+        source = BytesIO(subprocess.check_output(
+            ["rsvg-convert"], input=normalize_svg_data_uris(face.read_bytes())
+        ))
     else:
         source = face
     with Image.open(source) as source_image:
         image = source_image.convert("RGBA")
+    validate_artwork(image, face)
     width, height = image.size
     draw = ImageDraw.Draw(image)
     background = image.getpixel((20, height // 2))
@@ -147,6 +173,19 @@ def add_russian_rules(build_file):
     return build_file.replace(original, original + b"\n        " + russian, 1)
 
 
+def localize_layer_tooltips(build_file):
+    # Both unnamed LayerControl components share one native key in VASSAL 3.8.2.
+    for source, translated in (
+        ("Hide/Unhide units", "Показать или скрыть соединения"),
+        ("Hide/Unhide Trenches", "Показать или скрыть траншеи"),
+    ):
+        pattern = rb'(<VASSAL\.build\.module\.map\.LayerControl\b[^>]*\btooltip=")' + source.encode("ascii") + rb'(?=")'
+        build_file, count = re.subn(pattern, lambda match: match[1] + translated.encode("utf-8"), build_file)
+        if count != 1:
+            raise ValueError(f"Expected one LayerControl tooltip with text {source!r}")
+    return build_file
+
+
 def localized_graphics(upstream, regular, bold):
     result = {}
     for renderer in (render_aids, render_panels):
@@ -189,7 +228,9 @@ def build(upstream, output, regular, bold, version=None):
     moduledata, count = re.subn(rb"<version>[^<]+</version>", f"<version>{version}</version>".encode(), moduledata)
     if count != 1:
         raise ValueError("Expected one module version in moduledata")
-    replacement = {"buildFile.xml": configure_localization(add_russian_rules(build_file)),
+    build_file = localize_layer_tooltips(build_file)
+    replacement = {"buildFile.xml": configure_localization(add_russian_rules(
+                       localize_card_count_display(build_file))),
                    "moduledata": moduledata}
     replacement.update(native_bundle_payloads(upstream))
     replacement.update(russian_help_payloads())
