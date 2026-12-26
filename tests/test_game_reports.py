@@ -130,7 +130,10 @@ class GameReportTranslationsTest(unittest.TestCase):
         self.assertTrue(set(piece_reports).issubset(self.formats))
         for source, translated in piece_reports.items():
             with self.subTest(source=source[:90]):
-                self.assertEqual(Counter(TOKEN.findall(source)), Counter(TOKEN.findall(translated)))
+                expected = Counter(TOKEN.findall(source))
+                if f"Piece.{source}" in localize_module.ACTION_NUMBER_REPORTS:
+                    expected["$ActionNo$"] += 1
+                self.assertEqual(expected, Counter(TOKEN.findall(translated)))
                 self.assertEqual(TAG.findall(source), TAG.findall(translated))
                 self.assertEqual(NUMBER.findall(source), NUMBER.findall(translated))
                 if source[:1] in ("!", "?", "~", "`"):
@@ -146,6 +149,24 @@ class GameReportTranslationsTest(unittest.TestCase):
         self.assertEqual(len(dynamic), 8)
         self.assertTrue(any("активации" in value for value in dynamic.values()))
         self.assertTrue(any("резерв пуст" in value for value in dynamic.values()))
+
+    def test_strategy_card_reports_include_action_number_but_combat_cards_do_not(self):
+        bundle = localize_module.read_properties(localize_module.BUNDLE)
+        self.assertEqual(len(localize_module.ACTION_NUMBER_REPORTS), 8)
+        for key in localize_module.ACTION_NUMBER_REPORTS:
+            self.assertEqual(bundle[key].count("$ActionNo$"), 1)
+        combat_reports = [key for key in bundle
+                          if key.startswith("Piece.<b>") and "combat card." in key]
+        self.assertEqual(len(combat_reports), 2)
+        self.assertTrue(all("$ActionNo$" not in bundle[key] for key in combat_reports))
+
+    def test_action_number_property_is_added_beside_strategy_card_reports(self):
+        source = (ROOT / "upstream/PathsOfGlory/buildFile.xml").read_bytes()
+        patched = localize_module.configure_action_number_reports(source)
+        self.assertEqual(patched.count(b"calcProp;ActionNo;"), 2)
+        self.assertIn(b'{GetProperty(GetProperty("Side")+"_AR")}', patched)
+        for prototype in ("CardAP", "CardCP"):
+            self.assertIn(f'name="{prototype}"'.encode(), patched)
 
     def test_draw_and_hand_reports_are_russian(self):
         self.assertTrue(any("Союзники" in value for value in self.translations.values()))

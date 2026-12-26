@@ -129,6 +129,7 @@ public final class CheckVassalLocalization {
         var values = new java.util.HashMap<String, String>(java.util.Map.of(
             "BasicName", "Reichstag Truce", "CardNum", "9", "Extra", "",
             "CardText", cardText, "location", "Turn 1"));
+        values.put("ActionNo", "3");
         var reportProps = new VASSAL.build.module.properties.PropertySource() {
           public Object getProperty(Object key) { return values.get(key); }
           public Object getLocalizedProperty(Object key) { return getProperty(key); }
@@ -155,7 +156,7 @@ public final class CheckVassalLocalization {
         String play = "<b>Central Powers play #$CardNum$ - $BasicName$ for the event.  $Extra$</b>";
         String marker = "!<b>$BasicName$ marker placed at $location$.</b>";
         String detail = "<i><b>$BasicName$:</b> $CardText$</i>";
-        equal("<b>Центральные державы разыгрывают №9 - " + name + " как событие.  </b>",
+        equal("<b>Действие 3: Центральные державы разыгрывают №9 - " + name + " как событие.  </b>",
             new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + play, play))
                 .getLocalizedText(reportProps), "event report");
         equal("<i><b>" + name + ":</b> " + effect + "</i>",

@@ -18,7 +18,9 @@ from render_headers import translate_card_header
 
 from module_version import effective_version, module_path
 
-from localize_module import configure_localization, native_bundle_payloads, russian_help_payloads
+from localize_module import (
+    configure_action_number_reports, configure_localization, native_bundle_payloads, russian_help_payloads,
+)
 from inventory_localization import localize_card_count_display
 from hand_draw import configure_hand_draw, hand_draw_payloads
 from region_menu import configure_region_menu
@@ -253,8 +255,8 @@ def build(upstream, output, regular, bold, version=None):
     if count != 1:
         raise ValueError("Expected one module version in moduledata")
     build_file = configure_region_menu(localize_layer_tooltips(build_file))
-    replacement = {"buildFile.xml": configure_localization(add_russian_rules(
-                       localize_card_count_display(build_file))),
+    replacement = {"buildFile.xml": configure_action_number_reports(configure_localization(add_russian_rules(
+                       localize_card_count_display(build_file)))),
                    "moduledata": moduledata}
     replacement["buildFile.xml"] = configure_hand_draw(replacement["buildFile.xml"])
     replacement.update(hand_draw_payloads())
