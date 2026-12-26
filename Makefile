@@ -32,7 +32,7 @@ build:
 	$(PYTHON) build_module.py
 
 run: build
-	$(VASSAL) "$(MODULE_FILE)"
+	$(VASSAL) "$(abspath $(MODULE_FILE))"
 
 preview:
 	$(PYTHON) tools/preview_cards.py
