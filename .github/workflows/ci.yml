@@ -26,6 +26,22 @@ jobs:
           python-version: '3.12'
           cache: pip
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install VASSAL 3.8.2
+        env:
+          VASSAL_URL: https://vassalengine.org/releases/VASSAL-3.8.2-linux.tar.bz2
+          VASSAL_SHA256: 53b77b0f6aef85163ebcfa47d6e82f2df1343ad9fe6ff2908834344a1552051c
+        run: |
+          curl --fail --location --silent --show-error "$VASSAL_URL" -o /tmp/VASSAL-3.8.2-linux.tar.bz2
+          echo "$VASSAL_SHA256  /tmp/VASSAL-3.8.2-linux.tar.bz2" | sha256sum --check
+          tar -xjf /tmp/VASSAL-3.8.2-linux.tar.bz2 -C /tmp
+          test -f /tmp/VASSAL-3.8.2/lib/Vengine.jar
+          echo "VASSAL_LIB=/tmp/VASSAL-3.8.2/lib" >> "$GITHUB_ENV"
+
       - name: Set four-part module version
         id: version
         env:
@@ -43,7 +59,7 @@ jobs:
           python -m pip install -r requirements.txt
 
       - name: Check, build and export visual previews
-        run: make check PYTHON=python
+        run: make check PYTHON=python && make check-vassal PYTHON=python
 
       - uses: actions/upload-artifact@v4
         with:

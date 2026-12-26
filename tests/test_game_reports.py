@@ -89,6 +89,15 @@ class GameReportTranslationsTest(unittest.TestCase):
         self.assertEqual(len(localize_module.HAND_REVEAL_REPORTS), 2)
         self.assertTrue(set(localize_module.HAND_REVEAL_REPORTS) <= self.formats)
 
+    def test_all_upstream_action_reports_have_a_localized_template(self):
+        pieces = {
+            key[6:] for key in self.translations.keys() | localize_module.read_properties(localize_module.BUNDLE).keys()
+            if key.startswith("Piece.")
+        }
+        pieces.update(localize_module.HAND_REVEAL_REPORTS)
+        pieces.add(localize_module.CARD_REPORT_DETAIL)
+        self.assertEqual({source for source in self.formats - pieces if re.search(r"[A-Za-z]", source)}, set())
+
     def test_hand_reveal_covers_serialized_reinforcement_lists(self):
         root = ElementTree.parse(ROOT / "upstream/PathsOfGlory/buildFile.xml")
         translations = localize_module.read_properties(localize_module.BUNDLE)
@@ -134,7 +143,7 @@ class GameReportTranslationsTest(unittest.TestCase):
             key[6:]: value for key, value in self.translations.items()
             if key.startswith("Piece.") and key[6:].startswith("{")
         }
-        self.assertEqual(len(dynamic), 6)
+        self.assertEqual(len(dynamic), 8)
         self.assertTrue(any("активации" in value for value in dynamic.values()))
         self.assertTrue(any("резерв пуст" in value for value in dynamic.values()))
 

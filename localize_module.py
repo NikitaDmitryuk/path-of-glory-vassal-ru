@@ -25,6 +25,55 @@ HAND_REVEAL_REPORTS = (
     '<span style="color:#4b4b4b;"><b>$Ops$ / $RevealName$ </b>- $Extra$$CardText$',
     '~<b>$Ops$ / $RevealName$ </b>- $Extra$$CardText$',
 )
+SCORING_EVENTS = (
+    "14 Points", "Convoy", "Fall of the Tsar", "Grand Fleet", "High Seas Fleet",
+    "Lusitania", "Polish Restoration", "Rape of Belgium", "Reichstag Truce",
+    "Zimmermann Telegram", "Peace Terms", "Peace Terms +1VP", "Peace Terms -1VP",
+    "Fall of the Tsar (+1VP)", "Fall of the Tsar (+3VP)",
+)
+REPORT_PIECE_FIELDS = {
+    "BasicName", "CardText", "Extra", "newPieceName", "oldPieceName",
+    "PieceName", "ElimUnit", "ElimReplaceUnit", "ActionType",
+}
+REPORT_VALUE_LABELS = {
+    "PlayerSide": {"Central Powers": "Центральные державы", "Allied Powers": "Союзники",
+                   "Solitaire": "Игрок"},
+    "Bidder": {"Central Powers": "ЦД", "Allied": "союзников"},
+    "VPBidder": {"Central Powers": "ЦД", "Allied": "Союзники"},
+    "SideName": {"AP": "союзников", "CP": "ЦД"},
+    "Missed_Name": {"AP Missed MO": "союзников", "CP Missed MO": "ЦД"},
+    "NESR_Name": {"AVAILABLE": "доступна", "USED": "использована"},
+    "NEMove_Name": {"AVAILABLE": "доступен", "USED": "использован",
+                    "FALL OF THE TSAR": "свержение царя"},
+    "TrailSetting": {"ON": "включены", "OFF": "выключены"},
+    "BrestSituation": {"NOT PLAYED": "не разыгран", "PLAYED": "разыгран"},
+    "GameEndsIn": {"CENTRAL POWERS VICTORY": "победа Центральных держав",
+                   "ALLIED VICTORY": "победа союзников", "DRAW": "ничья"},
+    "EndStatusString": {"(Armistice on Turn ": "(перемирие на ходу ",
+                        "TURN 20 FINAL": "ИТОГ ХОДА 20",
+                        "(Turn 20)": "(ход 20)",
+                        "(if game proceeds to Turn 20 w/o changes)": "(если игра дойдёт до хода 20 без изменений)"},
+    "Turn Name": {"August ": "Август ", "September ": "Сентябрь ", "Fall ": "Осень ",
+                  "Winter ": "Зима ", "Spring ": "Весна ", "Summer ": "Лето "},
+}
+REPORT_TRACK_LABELS = {
+    'Piece.?<b>US Commitment Level: *** $location$ ***</b>': {
+        "US Neutral": "США нейтральны",
+        "Zimmermann Telegram Allowed": "доступна «Депеша Циммермана»",
+        "Zimmermann Telegram": "«Депеша Циммермана»",
+        "Over There": "«Там, за океаном»",
+    },
+    'Piece.?<b>Russian Capitulation Status: *** $location$ ***</b>': {
+        "God Save the Tsar": "Боже, царя храни",
+        "Tsar Takes Command Allowed": "разрешено событие «Царь принимает командование»",
+        "Tsar Takes Command": "Царь принимает командование",
+        "Fall of the Tsar Allowed": "разрешено событие «Свержение царя»",
+        "Fall of the Tsar": "Свержение царя",
+        "Bolshevik Revolution Allowed": "разрешено событие «Революция в России»",
+        "Bolshevik Revolution": "Революция в России",
+        "Treaty of Brest Litovsk": "Брест-Литовский мир",
+    },
+}
 DECK_LABELS = {
     "Discard Pile": "Сброс",
     "Limited War Deck": "Ограниченная война",
@@ -241,6 +290,30 @@ def _property_escape(value, *, key_field=False):
     return "".join(parts)
 
 
+def report_value(field, translations, key):
+    if field in REPORT_PIECE_FIELDS:
+        return f'VASSAL.i18n.Localization.getInstance().translate("Piece." + {field}, {field})'
+    if field == "ScoreStringEvents":
+        # Match a complete event name at the start of an item, keeping its score.
+        expression = '(", " + ScoreStringEvents)'
+        for event in SCORING_EVENTS:
+            label = translations[f"Piece.{event}"]
+            original, localized = (json.dumps(f", {name}: ", ensure_ascii=False) for name in (event, label))
+            expression += f".replace({original}, {localized})"
+        return expression + ".substring(2)"
+    labels = REPORT_TRACK_LABELS.get(key) if field == "location" else REPORT_VALUE_LABELS.get(field)
+    if labels is None:
+        return field
+    expression = 'GetProperty("Turn Name")' if field == "Turn Name" else field
+    if field in {"Turn Name", "EndStatusString"}:
+        for original, localized in labels.items():
+            expression += f".replace({json.dumps(original)}, {json.dumps(localized, ensure_ascii=False)})"
+        return expression
+    for original, localized in labels.items():
+        expression = f"({field} == {json.dumps(original)} ? {json.dumps(localized, ensure_ascii=False)} : {expression})"
+    return expression
+
+
 def localize_report_fields(translations):
     """Resolve visible report values through native lookup despite the raw Report Action properties."""
     body = "Piece." + CARD_REPORT_DETAIL
@@ -249,22 +322,29 @@ def localize_report_fields(translations):
         translations["Piece." + template] = template
     hand_reveals = {"Piece." + template for template in HAND_REVEAL_REPORTS}
     for key, template in list(translations.items()):
-        marker = key.startswith(("Piece.!<b>$BasicName$ marker placed at ",
-                                 "Piece.?<b>$BasicName$ marker placed at Turn "))
-        card_play = key.startswith(("Piece.<b>Allied Powers play #$CardNum$",
-                                    "Piece.<b>Central Powers play #$CardNum$",
-                                    "Piece.Central Powers play #$CardNum$"))
-        if not (key == body or key in hand_reveals or card_play or marker):
+        if not (key.startswith("Piece.") or key == "TurnTracker.Turn.reportFormat"):
+            continue
+        if template.startswith("{"):
+            # Only wrap identifiers outside of quoted text. The executable conditions stay English.
+            quoted_parts = re.split(r'("(?:[^"\\]|\\.)*")', template)
+            for i in range(0, len(quoted_parts), 2):
+                quoted_parts[i] = re.sub(
+                    r'\b(BasicName|newPieceName|ElimUnit|ElimReplaceUnit|ActionType)\b',
+                    lambda match: report_value(match[0], translations, key), quoted_parts[i],
+                )
+            translations[key] = "".join(quoted_parts)
+            continue
+        fields = re.split(r"\$([^$]+)\$", template)
+        if key not in REPORT_TRACK_LABELS and not any(field in REPORT_PIECE_FIELDS | REPORT_VALUE_LABELS.keys()
+                   or field in {"RevealName", "ScoreStringEvents"} for field in fields[1::2]):
             continue
         terms = []
-        for i, part in enumerate(re.split(r"\$([^$]+)\$", template)):
+        for i, part in enumerate(fields):
             if i % 2 == 0:
                 terms.append(json.dumps(part, ensure_ascii=False))
-            elif part in {"BasicName", "CardText"}:
-                terms.append(f'VASSAL.i18n.Localization.getInstance().translate("Piece." + {part}, {part})')
             elif part == "Extra" and key in hand_reveals:
                 terms.append(
-                    'VASSAL.i18n.Localization.getInstance().translate("Piece." + Extra, Extra) + '
+                    report_value(part, translations, key) + ' + '
                     '((Extra != "" && CardText != "" && !Extra.endsWith(" ")) ? " " : "")'
                 )
             elif part == "RevealName":
@@ -274,10 +354,10 @@ def localize_report_fields(translations):
                     'VASSAL.i18n.Localization.getInstance().translate("Piece." + BasicName, BasicName) + '
                     'RevealName.substring(BasicName.length()).replace(" (CC)", " (БК)") : RevealName)'
                 )
-            elif part == "location":
-                terms.append('(location.matches("Turn [0-9]+") ? "ячейку хода " + location.substring(5) : location)')
+            elif part in {"location", "oldLocation"} and "$BasicName$" in template:
+                terms.append(f'({part}.matches("Turn [0-9]+") ? "ячейку хода " + {part}.substring(5) : {part})')
             else:
-                terms.append(part)
+                terms.append(report_value(part, translations, key))
         translations[key] = "{" + " + ".join(terms) + "}"
 
 
