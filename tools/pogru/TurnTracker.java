@@ -128,7 +128,11 @@ public class TurnTracker extends VASSAL.build.module.turn.TurnTracker {
             return;
         }
 
-        int action = value(markerSide + "_AR_Match");
+        // Normally the active-side switch refreshes *_AR_Match. Consecutive
+        // actions by one side (e.g. solo play) do not switch sides, so use the
+        // side's next Action Round and refresh the match pointer ourselves.
+        int action = value(markerSide + "_AR");
+        set(markerSide + "_AR_Match", action);
         GamePiece marker = module().getGameState().getAllPieces().stream()
                 .filter(piece -> "Y".equals(piece.getProperty("Action")))
                 .filter(piece -> markerSide.equals(piece.getProperty("Side")))
