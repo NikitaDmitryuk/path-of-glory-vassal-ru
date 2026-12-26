@@ -139,6 +139,14 @@ public class TurnTracker extends VASSAL.build.module.turn.TurnTracker {
             return;
         }
 
+        // The upstream automation normally resets these counters when ActiveSide
+        // changes. In a one-sided test, consecutive action rounds can belong to
+        // the same side, so reset them for this marker's new ActionN explicitly.
+        set("GrandFleetEligible", 0);
+        set("OpsPlayed", 0);
+        set("SudBonusUsed", 0);
+        set("ActivatedOps", 0);
+
         Command command = marker.keyEvent(new NamedKeyStroke(65, 130).getKeyStroke());
         if (command != null) module().sendAndLog(command);
     }
