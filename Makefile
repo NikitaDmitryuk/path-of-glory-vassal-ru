@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
+JAVA ?= java
 VASSAL_LIB ?= /usr/share/java/vassal/lib
-VASSAL ?= vassal
 export VASSAL_LIB
 MODULE_FILE = dist/$(shell $(PYTHON) module_version.py --filename)
 
@@ -32,7 +32,7 @@ build:
 	$(PYTHON) build_module.py
 
 run: build
-	$(VASSAL) "$(abspath $(MODULE_FILE))"
+	cd "$(dir $(VASSAL_LIB))" && $(JAVA) -classpath "$(VASSAL_LIB)/Vengine.jar" VASSAL.launch.Player "$(abspath $(MODULE_FILE))"
 
 preview:
 	$(PYTHON) tools/preview_cards.py
