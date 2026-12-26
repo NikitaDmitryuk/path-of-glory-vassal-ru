@@ -111,9 +111,36 @@ public class TurnTracker extends VASSAL.build.module.turn.TurnTracker {
                     JButton button = new JButton("Добрать до полной руки");
                     button.addActionListener(event -> refill(side));
                     hand.getToolBar().add(button);
+                    JButton oneOps = new JButton("Автоматическая операция (1 ОО)");
+                    oneOps.setToolTipText("Отметить автоматическую операцию на маркере раунда действий без розыгрыша карты");
+                    oneOps.addActionListener(event -> takeOneOps(side));
+                    hand.getToolBar().add(oneOps);
                 }
             }
         }
+    }
+
+    private void takeOneOps(Side side) {
+        if (!owns(side)) return;
+        String markerSide = side == Side.AP ? "AP" : "CP";
+        if (!markerSide.equals(property("ActiveSide").getPropertyValue())) {
+            JOptionPane.showMessageDialog(launch, "Сейчас действует другая сторона.");
+            return;
+        }
+
+        int action = value(markerSide + "_AR_Match");
+        GamePiece marker = module().getGameState().getAllPieces().stream()
+                .filter(piece -> "Y".equals(piece.getProperty("Action")))
+                .filter(piece -> markerSide.equals(piece.getProperty("Side")))
+                .filter(piece -> Integer.toString(action).equals(String.valueOf(piece.getProperty("ActionN"))))
+                .findFirst().orElse(null);
+        if (marker == null) {
+            JOptionPane.showMessageDialog(launch, "Не найден маркер текущего раунда действий.");
+            return;
+        }
+
+        Command command = marker.keyEvent(new NamedKeyStroke(65, 130).getKeyStroke());
+        if (command != null) module().sendAndLog(command);
     }
 
     private static boolean owns(Side side) {
