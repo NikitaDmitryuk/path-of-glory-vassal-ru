@@ -125,23 +125,38 @@ public final class CheckVassalLocalization {
             throw new AssertionError("Oversized deck label: " + deck + " " + rendered.getPreferredSize());
           }
         }
-        String report = nativeLoader.translate("TurnTracker.Turn.reportFormat", "MISSING");
-        for (String token : new String[] {"$PlayerSide$", "$Turn$", "$Turn Name$", "<b>", "<br>"})
-          if (!report.contains(token)) throw new AssertionError("report token lost: " + token);
         String cardText = "May not be played after CP War Commitment Level is Total War. Add 1 VP.";
         var values = new java.util.HashMap<String, String>(java.util.Map.of(
             "BasicName", "Reichstag Truce", "CardNum", "9", "Extra", "",
             "CardText", cardText, "location", "Turn 1"));
+        values.put("ActionNo", "3");
         var reportProps = new VASSAL.build.module.properties.PropertySource() {
           public Object getProperty(Object key) { return values.get(key); }
           public Object getLocalizedProperty(Object key) { return getProperty(key); }
         };
+        values.put("PlayerSide", "Central Powers");
+        values.put("Turn", "20");
+        values.put("Turn Name", "Winter 1919");
+        String report = nativeLoader.translate("TurnTracker.Turn.reportFormat", "MISSING");
+        equal("`<b>##################################################<br>* Центральные державы — переход к ходу 20 (Зима 1919)."
+                + "<br>* ##################################################</b>",
+            new VASSAL.tools.FormattedString(report).getText(reportProps), "turn report");
+        values.put("ScoreStringEvents", "Reichstag Truce: +1, Lusitania: -1, Unknown event: +3");
+        String scoring = "!Event Summary: <i>$ScoreStringEvents$</i>";
+        equal("!Итог событий: <i>ПЕРЕМИРИЕ В РЕЙХСТАГЕ: +1, ЛУЗИТАНИЯ: -1, Unknown event: +3</i>",
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + scoring, scoring))
+                .getLocalizedText(reportProps), "event scoring and fallback");
+        String regions = "!Victory Site Summary: <i>$ScoreString$</i>";
+        values.put("ScoreString", "Vienna: -1");
+        equal("!Итог регионов ПО: <i>Vienna: -1</i>",
+            new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + regions, regions))
+                .getLocalizedText(reportProps), "geographic names in scoring");
         String name = russian.getProperty("Piece.Reichstag Truce");
         String effect = russian.getProperty("Piece." + cardText);
         String play = "<b>Central Powers play #$CardNum$ - $BasicName$ for the event.  $Extra$</b>";
         String marker = "!<b>$BasicName$ marker placed at $location$.</b>";
         String detail = "<i><b>$BasicName$:</b> $CardText$</i>";
-        equal("<b>Центральные державы разыгрывают №9 - " + name + " как событие.  </b>",
+        equal("<b>Действие 3: Центральные державы разыгрывают №9 - " + name + " как событие.  </b>",
             new VASSAL.tools.FormattedString(nativeLoader.translate("Piece." + play, play))
                 .getLocalizedText(reportProps), "event report");
         equal("<i><b>" + name + ":</b> " + effect + "</i>",

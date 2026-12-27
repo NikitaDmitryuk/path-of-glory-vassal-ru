@@ -91,6 +91,9 @@ class BuiltModuleTests(unittest.TestCase):
             **native_bundle_payloads(cls.upstream), **russian_help_payloads(),
             **builder.localized_graphics(cls.upstream, cls.regular, cls.bold),
         }
+        source = (cls.upstream / "buildFile.xml").read_bytes()
+        cls.replacements.update(builder.hand_draw_payloads())
+        cls.replacements.update(builder.scenario_payloads(cls.upstream, builder.configure_region_menu(source)))
         builder.build(cls.upstream, cls.output, cls.regular, cls.bold)
         cls.module = ZipFile(cls.output)
         cls.addClassCleanup(cls.module.close)
@@ -114,8 +117,8 @@ class BuiltModuleTests(unittest.TestCase):
                              for name in self.module.namelist()))
 
     def test_adds_rules_without_changing_game_configuration(self):
-        source = ElementTree.fromstring(builder.localize_card_count_display(
-            (self.upstream / "buildFile.xml").read_bytes()))
+        source = ElementTree.fromstring(builder.configure_hand_draw(builder.localize_card_count_display(
+            builder.configure_region_menu((self.upstream / "buildFile.xml").read_bytes()))))
         target = ElementTree.fromstring(self.module.read("buildFile.xml"))
         self.assertEqual(target.get("version"), self.version)
         target.set("version", source.get("version"))
@@ -130,6 +133,14 @@ class BuiltModuleTests(unittest.TestCase):
         for original, localized in zip(source.iter(layers), target.iter(layers), strict=True):
             self.assertEqual(localized.get("tooltip"), tooltips[original.get("tooltip")])
             localized.set("tooltip", original.get("tooltip"))
+        for name in ("CardAP", "CardCP"):
+            original = next(node for node in source.iter("VASSAL.build.module.PrototypeDefinition")
+                            if node.get("name") == name)
+            localized = next(node for node in target.iter("VASSAL.build.module.PrototypeDefinition")
+                             if node.get("name") == name)
+            trait = '\tcalcProp;ActionNo;{GetProperty(GetProperty("Side")+"_AR")};'
+            self.assertEqual(localized.text.count(trait), 1)
+            localized.text = localized.text.replace(trait, "", 1)
         for tree in (source, target):
             for child in list(tree):
                 if child.tag == "VASSAL.i18n.Language":

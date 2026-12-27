@@ -18,8 +18,13 @@ from render_headers import translate_card_header
 
 from module_version import effective_version, module_path
 
-from localize_module import configure_localization, native_bundle_payloads, russian_help_payloads
+from localize_module import (
+    configure_action_number_reports, configure_localization, native_bundle_payloads, russian_help_payloads,
+)
 from inventory_localization import localize_card_count_display
+from hand_draw import configure_hand_draw, hand_draw_payloads
+from region_menu import configure_region_menu
+from scenario_region_menu import scenario_payloads
 
 ROOT = Path(__file__).resolve().parent
 CARD = re.compile(r"card_((?:ap|cp)\d\d[^.]*)\.(svg|png)")
@@ -249,11 +254,14 @@ def build(upstream, output, regular, bold, version=None):
     moduledata, count = re.subn(rb"<version>[^<]+</version>", f"<version>{version}</version>".encode(), moduledata)
     if count != 1:
         raise ValueError("Expected one module version in moduledata")
-    build_file = localize_layer_tooltips(build_file)
-    replacement = {"buildFile.xml": configure_localization(add_russian_rules(
-                       localize_card_count_display(build_file))),
+    build_file = configure_region_menu(localize_layer_tooltips(build_file))
+    replacement = {"buildFile.xml": configure_action_number_reports(configure_localization(add_russian_rules(
+                       localize_card_count_display(build_file)))),
                    "moduledata": moduledata}
+    replacement["buildFile.xml"] = configure_hand_draw(replacement["buildFile.xml"])
+    replacement.update(hand_draw_payloads())
     replacement.update(native_bundle_payloads(upstream))
+    replacement.update(scenario_payloads(upstream, replacement["buildFile.xml"]))
     replacement.update(russian_help_payloads())
     replacement.update(localized_graphics(upstream, regular, bold))
     ElementTree.fromstring(replacement["buildFile.xml"])
