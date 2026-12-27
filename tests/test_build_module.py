@@ -133,14 +133,6 @@ class BuiltModuleTests(unittest.TestCase):
         for original, localized in zip(source.iter(layers), target.iter(layers), strict=True):
             self.assertEqual(localized.get("tooltip"), tooltips[original.get("tooltip")])
             localized.set("tooltip", original.get("tooltip"))
-        for name in ("CardAP", "CardCP"):
-            original = next(node for node in source.iter("VASSAL.build.module.PrototypeDefinition")
-                            if node.get("name") == name)
-            localized = next(node for node in target.iter("VASSAL.build.module.PrototypeDefinition")
-                             if node.get("name") == name)
-            trait = '\tcalcProp;ActionNo;{GetProperty(GetProperty("Side")+"_AR")};'
-            self.assertEqual(localized.text.count(trait), 1)
-            localized.text = localized.text.replace(trait, "", 1)
         for tree in (source, target):
             for child in list(tree):
                 if child.tag == "VASSAL.i18n.Language":

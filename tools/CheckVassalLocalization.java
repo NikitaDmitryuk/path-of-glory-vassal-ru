@@ -129,7 +129,7 @@ public final class CheckVassalLocalization {
         var values = new java.util.HashMap<String, String>(java.util.Map.of(
             "BasicName", "Reichstag Truce", "CardNum", "9", "Extra", "",
             "CardText", cardText, "location", "Turn 1"));
-        values.put("ActionNo", "3");
+        values.put("CP_AR_Match", "3");
         var reportProps = new VASSAL.build.module.properties.PropertySource() {
           public Object getProperty(Object key) { return values.get(key); }
           public Object getLocalizedProperty(Object key) { return getProperty(key); }
